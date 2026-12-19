@@ -27,7 +27,7 @@
     input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 15px; }
     .input-row { display: flex; gap: 8px; align-items: stretch; }
     .input-row input { flex: 1; min-width: 0; }
-    .btn-scan { padding: 0 14px; border-radius: 10px; border: 1px solid rgba(6,182,212,.45); background: rgba(6,182,212,.15); color: #22d3ee; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-scan { padding: 0 13px; border-radius: 10px; border: 1px solid rgba(6,182,212,.45); background: rgba(6,182,212,.15); color: #22d3ee; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .chip { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
     .chip.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
@@ -35,13 +35,15 @@
     .puerto-grid .chip { text-align: center; padding: 9px 4px; }
     .btn-send { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: var(--ok); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .err { color: #f87171; font-size: 12.5px; margin-top: 8px; display: none; font-weight: 600; }
-    #scan-modal { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.94); padding:16px; flex-direction:column; justify-content:center; align-items:center; }
-    #scan-box { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:14px; text-align:center; }
-    #reader { width:100%; border-radius:10px; overflow:hidden; margin-top:10px; }
-    .scan-tools { display:flex; gap:8px; margin-top:10px; }
-    .btn-tool { flex:1; padding:9px 6px; border-radius:9px; border:1px solid rgba(148,163,184,.3); background:var(--bg); color:var(--text); font-size:12.5px; font-weight:700; cursor:pointer; }
-    .btn-tool.on { background:var(--btn); color:var(--btn-text); border-color:var(--btn); }
-    .btn-close-scan { margin-top:10px; width:100%; padding:11px; border:0; border-radius:10px; background:#ef4444; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
+    .cand-box { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(6,182,212,.1); border: 1px solid rgba(6,182,212,.3); display: none; }
+    .modal-ov { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.88); padding:16px; justify-content:center; align-items:center; }
+    .modal-box { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:16px; border:1px solid rgba(148,163,184,.2); }
+    .res-row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid rgba(148,163,184,.14); font-size:13.5px; }
+    .res-row:last-child { border-bottom:0; }
+    .res-k { color:var(--hint); font-weight:600; }
+    .res-v { font-weight:700; text-align:right; word-break:break-word; }
+    .modal-btns { display:flex; gap:8px; margin-top:14px; }
+    .modal-btns button { flex:1; padding:12px; border:0; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -53,10 +55,15 @@
     </div>
 
     <div class="card">
-      <label for="serial_onu">📡 Serial ONU (manual o código de barras)</label>
+      <label for="serial_onu">📡 Serial ONU (manual o foto macro)</label>
       <div class="input-row">
-        <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o HWTC12345678" autocomplete="off" />
-        <button type="button" class="btn-scan" onclick="abrirEscanerBarras()">📷 Barras</button>
+        <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o ZICGCA55D978" autocomplete="off" />
+        <button type="button" class="btn-scan" onclick="document.getElementById('foto-macro').click()">📷 Macro</button>
+        <input id="foto-macro" type="file" accept="image/*" capture="environment" style="display:none;" onchange="procesarFotoMacro(this)" />
+      </div>
+      <div id="cand-box" class="cand-box">
+        <div class="sub" style="margin-bottom:6px;color:#22d3ee;font-weight:700;">Códigos detectados en la etiqueta (toca el correcto):</div>
+        <div id="cand-chips" class="chips"></div>
       </div>
 
       <label>🏷️ VLAN</label>
@@ -68,24 +75,22 @@
 
       <label>🔌 Puerto NAP</label>
       <div id="puerto-chips" class="puerto-grid"></div>
-      <input id="puerto_custom" type="number" min="1" max="64" placeholder="Otro puerto (ej. 24)" style="margin-top:8px;" />
+      <input id="puerto_custom" type="number" min="1" max="64" placeholder="Escribe el número de puerto (ej. 24)" style="display:none;margin-top:8px;" />
 
       <div id="err-msg" class="err"></div>
-      <button type="button" class="btn-send" onclick="enviarFormulario()">🟢 Enviar Solicitud a Bandeja</button>
+      <button type="button" class="btn-send" onclick="abrirConfirmacion()">🟢 Enviar Solicitud a Bandeja</button>
     </div>
   </div>
 
-  <div id="scan-modal">
-    <div id="scan-box">
-      <strong style="font-size:15px;">📊 Escanear Código de Barras (ONU)</strong>
-      <p class="sub" style="margin-top:4px;">Aleja el teléfono ~15 cm para que enfoque nítido (usa Zoom 2x si es pequeña)</p>
-      <div id="reader"></div>
-      <div class="scan-tools">
-        <button type="button" id="btn-zoom" class="btn-tool" onclick="ciclarZoom()">🔍 Zoom: 2x</button>
-        <button type="button" id="btn-torch" class="btn-tool" onclick="toggleLinterna()">🔦 Linterna</button>
+  <div id="confirm-modal" class="modal-ov">
+    <div class="modal-box">
+      <h1 style="margin-bottom:4px;">📋 Confirmar Solicitud</h1>
+      <p class="sub" style="margin-bottom:10px;">Verifica los datos antes de enviar a Bandeja:</p>
+      <div id="confirm-resumen" style="background:var(--bg);border-radius:12px;padding:10px 12px;"></div>
+      <div class="modal-btns">
+        <button type="button" style="background:#334155;color:#f8fafc;" onclick="cerrarConfirmacion()">↩️ Corregir</button>
+        <button type="button" style="background:var(--ok);color:#fff;" onclick="confirmarEnvioFinal()">✅ Confirmar y Enviar</button>
       </div>
-      <p id="scan-err" class="err"></p>
-      <button type="button" class="btn-close-scan" onclick="cerrarEscanerBarras()">✖ Cerrar cámara</button>
     </div>
   </div>
 
@@ -100,6 +105,8 @@
       <button type="button" class="btn-send" style="background:var(--btn);" onclick="enviarTest()">🚀 Enviar al Bot</button>
     </div>
   </div>
+
+  <div id="reader-tmp" style="display:none;"></div>
 
   <script>
     const tg = window.Telegram.WebApp;
@@ -116,9 +123,7 @@
 
     let vlanSel = '';
     let puertoSel = '';
-    let scannerInst = null;
-    let zoomNivel = 2;
-    let linternaOn = false;
+    let payloadPendiente = null;
 
     function vibrar() {
       try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
@@ -176,16 +181,27 @@
           document.querySelectorAll('#puerto-chips .chip').forEach(c => c.classList.remove('active'));
           btn.classList.add('active');
           puertoSel = String(i);
-          document.getElementById('puerto_custom').value = '';
+          const pc = document.getElementById('puerto_custom');
+          pc.style.display = 'none';
+          pc.value = '';
         };
         pWrap.appendChild(btn);
       }
-      document.getElementById('puerto_custom').addEventListener('input', (e) => {
-        if (e.target.value.trim()) {
-          document.querySelectorAll('#puerto-chips .chip').forEach(c => c.classList.remove('active'));
-          puertoSel = e.target.value.trim();
-        }
-      });
+      const btnOtroP = document.createElement('button');
+      btnOtroP.type = 'button';
+      btnOtroP.className = 'chip';
+      btnOtroP.style.gridColumn = 'span 4';
+      btnOtroP.textContent = '➕ Otro puerto (17+)';
+      btnOtroP.onclick = () => {
+        vibrar();
+        document.querySelectorAll('#puerto-chips .chip').forEach(c => c.classList.remove('active'));
+        btnOtroP.classList.add('active');
+        puertoSel = '__otro__';
+        const pc = document.getElementById('puerto_custom');
+        pc.style.display = 'block';
+        pc.focus();
+      };
+      pWrap.appendChild(btnOtroP);
     } else {
       document.getElementById('vista-test').style.display = 'block';
       const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -194,106 +210,69 @@
         : 'Abre esta página desde Telegram.';
     }
 
-    async function abrirEscanerBarras() {
-      const modal = document.getElementById('scan-modal');
-      const errEl = document.getElementById('scan-err');
-      errEl.style.display = 'none';
-      modal.style.display = 'flex';
+    async function procesarFotoMacro(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      document.getElementById('err-msg').style.display = 'none';
+      const candBox = document.getElementById('cand-box');
+      const candChips = document.getElementById('cand-chips');
+      candBox.style.display = 'none';
+      candChips.innerHTML = '';
 
-      if (typeof Html5Qrcode === 'undefined') {
-        errEl.textContent = '⚠️ No cargó el lector de barras. Escribe el serial manualmente.';
-        errEl.style.display = 'block';
-        return;
+      const encontrados = new Set();
+      // 1) Intentar BarcodeDetector nativo (lee múltiples códigos de barras 1D en la misma foto)
+      if ('BarcodeDetector' in window) {
+        try {
+          const bmp = await createImageBitmap(file);
+          const det = new BarcodeDetector({ formats: ['code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'itf'] });
+          const res = await det.detect(bmp);
+          res.forEach(r => {
+            const raw = (r.rawValue || '').trim();
+            if (raw && !/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw)) {
+              const limpio = raw.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
+              if (limpio.length >= 6) encontrados.add(limpio);
+            }
+          });
+        } catch (e) {}
+      }
+      // 2) Respaldo con Html5Qrcode.scanFile sobre la foto en alta resolución
+      if (encontrados.size === 0 && typeof Html5Qrcode !== 'undefined') {
+        try {
+          const F = Html5QrcodeSupportedFormats;
+          const qr = new Html5Qrcode('reader-tmp', {
+            formatsToSupport: [F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR, F.EAN_13, F.ITF],
+            verbose: false
+          });
+          const raw = await qr.scanFile(file, false);
+          if (raw && !/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw.trim())) {
+            const limpio = raw.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
+            if (limpio.length >= 6) encontrados.add(limpio);
+          }
+        } catch (e) {}
       }
 
-      try {
-        const F = Html5QrcodeSupportedFormats;
-        scannerInst = new Html5Qrcode('reader', {
-          formatsToSupport: [
-            F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
-            F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF
-          ],
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-          verbose: false
+      const lista = Array.from(encontrados);
+      if (lista.length === 1) {
+        document.getElementById('serial_onu').value = lista[0];
+        try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      } else if (lista.length > 1) {
+        lista.forEach(codBar => {
+          const c = document.createElement('button');
+          c.type = 'button';
+          c.className = 'chip';
+          c.textContent = codBar;
+          c.onclick = () => {
+            vibrar();
+            document.getElementById('serial_onu').value = codBar;
+            candBox.style.display = 'none';
+          };
+          candChips.appendChild(c);
         });
-        await scannerInst.start(
-          { facingMode: 'environment' },
-          {
-            fps: 15,
-            qrbox: { width: 280, height: 95 },
-            videoConstraints: {
-              facingMode: 'environment',
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-              focusMode: { ideal: 'continuous' }
-            }
-          },
-          (decodedText) => {
-            const raw = (decodedText || '').trim();
-            // Ignorar si leyó la barra de MAC (ej. 78-1D-4A-7E-D3-CF o 78:1D:...)
-            if (/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw)) return;
-            const limpio = raw
-              .replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '')
-              .trim()
-              .toUpperCase();
-            if (limpio && limpio.length >= 6) {
-              document.getElementById('serial_onu').value = limpio;
-              document.getElementById('err-msg').style.display = 'none';
-              try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-              cerrarEscanerBarras();
-            }
-          },
-          () => {}
-        );
-        zoomNivel = 2;
-        linternaOn = false;
-        document.getElementById('btn-zoom').textContent = '🔍 Zoom: 2x';
-        document.getElementById('btn-torch').classList.remove('on');
-        aplicarCamaraConstraints();
-      } catch (err) {
-        errEl.textContent = '⚠️ No se pudo abrir la cámara (revisa permisos en Telegram) o escribe el serial manualmente.';
-        errEl.style.display = 'block';
+        candBox.style.display = 'block';
+      } else {
+        mostrarError('⚠️ No se detectó un código de barras legible en la foto. Acércalo en modo Macro o escríbelo manualmente.');
       }
-    }
-
-    async function aplicarCamaraConstraints() {
-      if (!scannerInst) return;
-      try {
-        const track = scannerInst.getRunningTrack && scannerInst.getRunningTrack();
-        const caps = track && track.getCapabilities ? track.getCapabilities() : {};
-        const adv = {};
-        if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
-        if (caps.zoom) {
-          const zMax = caps.zoom.max || 4;
-          const zMin = caps.zoom.min || 1;
-          adv.zoom = Math.min(zMax, Math.max(zMin, zoomNivel));
-        }
-        if (caps.torch) adv.torch = linternaOn;
-        if (Object.keys(adv).length && scannerInst.applyVideoConstraints) {
-          await scannerInst.applyVideoConstraints({ advanced: [adv] });
-        }
-      } catch (e) {}
-    }
-
-    function ciclarZoom() {
-      zoomNivel = zoomNivel === 1 ? 2 : (zoomNivel === 2 ? 3 : 1);
-      document.getElementById('btn-zoom').textContent = `🔍 Zoom: ${zoomNivel}x`;
-      aplicarCamaraConstraints();
-    }
-
-    function toggleLinterna() {
-      linternaOn = !linternaOn;
-      document.getElementById('btn-torch').classList.toggle('on', linternaOn);
-      aplicarCamaraConstraints();
-    }
-
-    async function cerrarEscanerBarras() {
-      if (scannerInst) {
-        try { await scannerInst.stop(); } catch (e) {}
-        try { await scannerInst.clear(); } catch (e) {}
-        scannerInst = null;
-      }
-      document.getElementById('scan-modal').style.display = 'none';
     }
 
     function mostrarError(txt) {
@@ -302,40 +281,47 @@
       el.style.display = 'block';
     }
 
-    function enviarFormulario() {
+    function abrirConfirmacion() {
       document.getElementById('err-msg').style.display = 'none';
       const serial = document.getElementById('serial_onu').value.trim().toUpperCase();
       const vlanFinal = vlanSel === '__otra__' ? document.getElementById('vlan_custom').value.trim() : vlanSel;
       const pass = document.getElementById('password_onu').value.trim();
-      const puerto = (document.getElementById('puerto_custom').value.trim() || puertoSel).trim();
+      const puerto = puertoSel === '__otro__' ? document.getElementById('puerto_custom').value.trim() : puertoSel;
 
       if (!serial || serial.length < 4) return mostrarError('⚠️ Ingresa o escanea el Serial de la ONU (mínimo 4 caracteres).');
       if (!vlanFinal) return mostrarError('⚠️ Selecciona o escribe una VLAN.');
       if (!pass) return mostrarError('⚠️ Ingresa la contraseña de la ONU.');
       if (!puerto) return mostrarError('⚠️ Selecciona el Puerto NAP.');
 
-      const payload = {
+      payloadPendiente = {
         tipo: 'solicitud_ftth',
         serial_onu: serial,
         vlan: vlanFinal,
         password_onu: pass,
         puerto_nap: puerto,
       };
-      const resumen =
-        `¿Estás seguro de enviar esta solicitud?\n\n` +
-        `Cliente: ${nom || cod}\n` +
-        `Serial ONU: ${serial}\n` +
-        `VLAN: ${vlanFinal}\n` +
-        `Clave ONU: ${pass}\n` +
-        `Puerto NAP: ${puerto}`;
 
-      if (tg.showConfirm) {
-        tg.showConfirm(resumen, (ok) => {
-          if (ok) tg.sendData(JSON.stringify(payload));
-        });
-      } else if (confirm(resumen)) {
-        tg.sendData(JSON.stringify(payload));
-      }
+      const filas = [
+        ['Tipo', flujo === 'migracion' ? '🔄 Migración FTTH' : '🟢 Activación FTTH'],
+        ['Cliente', `${nom || 'Cliente'} (${cod || 'S/C'})`],
+        ['📡 Serial ONU', serial],
+        ['🏷️ VLAN', vlanFinal],
+        ['🔑 Clave ONU', pass],
+        ['🔌 Puerto NAP', puerto],
+      ];
+      document.getElementById('confirm-resumen').innerHTML = filas
+        .map(([k, v]) => `<div class="res-row"><span class="res-k">${k}</span><span class="res-v">${v}</span></div>`)
+        .join('');
+      document.getElementById('confirm-modal').style.display = 'flex';
+    }
+
+    function cerrarConfirmacion() {
+      document.getElementById('confirm-modal').style.display = 'none';
+    }
+
+    function confirmarEnvioFinal() {
+      if (!payloadPendiente) return;
+      tg.sendData(JSON.stringify(payloadPendiente));
     }
 
     function enviarTest() {
