@@ -210,11 +210,14 @@
           { facingMode: 'environment' },
           { fps: 12, qrbox: { width: 270, height: 100 } },
           (decodedText) => {
-            const limpio = (decodedText || '')
+            const raw = (decodedText || '').trim();
+            // Ignorar si leyó la barra de MAC (ej. 78-1D-4A-7E-D3-CF o 78:1D:...)
+            if (/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw)) return;
+            const limpio = raw
               .replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '')
               .trim()
               .toUpperCase();
-            if (limpio) {
+            if (limpio && limpio.length >= 6) {
               document.getElementById('serial_onu').value = limpio;
               document.getElementById('err-msg').style.display = 'none';
               try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
