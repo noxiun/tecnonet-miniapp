@@ -79,7 +79,7 @@
       <input id="puerto_custom" type="number" min="1" max="64" placeholder="Escribe el número de puerto (ej. 24)" style="display:none;margin-top:8px;" />
 
       <div id="err-msg" class="err"></div>
-      <button type="button" class="btn-send" onclick="abrirConfirmacion()">🟢 Enviar Solicitud a Bandeja</button>
+      <button id="btn-enviar-form" type="button" class="btn-send" onclick="abrirConfirmacion()">🟢 Enviar Solicitud a Bandeja</button>
     </div>
   </div>
 
@@ -155,8 +155,19 @@
     let conteoLectura = 0;
     let zxingReader = null;
 
-    function vibrar() {
-      try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    function vibrar(estilo = 'medium') {
+      try {
+        const hf = tg.HapticFeedback;
+        if (hf) {
+          if (estilo === 'success' || estilo === 'error' || estilo === 'warning') {
+            hf.notificationOccurred(estilo);
+          } else {
+            hf.impactOccurred(estilo);
+          }
+        } else if (navigator.vibrate) {
+          navigator.vibrate(estilo === 'error' ? [30, 40, 30] : 18);
+        }
+      } catch (e) {}
     }
 
     if (cod || nom) {
@@ -168,6 +179,7 @@
       if (flujo === 'migracion') {
         b.textContent = '🔄 MIGRACIÓN FTTB → FTTH';
         b.classList.add('migra');
+        document.getElementById('btn-enviar-form').textContent = '🔄 Enviar Migración a Bandeja';
       }
 
       const vWrap = document.getElementById('vlan-chips');
@@ -241,6 +253,7 @@
     }
 
     async function abrirEscanerBarras() {
+      vibrar('light');
       document.getElementById('scan-err').style.display = 'none';
       document.getElementById('scan-status').textContent = 'Iniciando cámara de alta precisión...';
       document.getElementById('scan-modal').style.display = 'flex';
@@ -410,6 +423,7 @@
     }
 
     function cerrarEscanerBarras() {
+      vibrar('light');
       if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
       if (mediaStream) {
         mediaStream.getTracks().forEach(t => t.stop());
@@ -419,6 +433,7 @@
     }
 
     function mostrarError(txt) {
+      vibrar('error');
       const el = document.getElementById('err-msg');
       el.textContent = txt;
       el.style.display = 'block';
@@ -435,6 +450,8 @@
       if (!vlanFinal) return mostrarError('⚠️ Selecciona o escribe una VLAN.');
       if (!pass) return mostrarError('⚠️ Ingresa la contraseña de la ONU.');
       if (!puerto) return mostrarError('⚠️ Selecciona el Puerto NAP.');
+
+      vibrar('medium');
 
       payloadPendiente = {
         tipo: 'solicitud_ftth',
@@ -459,11 +476,13 @@
     }
 
     function cerrarConfirmacion() {
+      vibrar('light');
       document.getElementById('confirm-modal').style.display = 'none';
     }
 
     function confirmarEnvioFinal() {
       if (!payloadPendiente) return;
+      vibrar('success');
       tg.sendData(JSON.stringify(payloadPendiente));
     }
 
