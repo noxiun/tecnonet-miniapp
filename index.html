@@ -37,6 +37,7 @@
     .puerto-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     .puerto-grid .chip { text-align: center; padding: 9px 4px; }
     .btn-send { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: var(--ok); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .btn-cancel { width: 100%; margin-top: 10px; padding: 11px; border: 1px solid rgba(248,113,113,.38); border-radius: 12px; background: rgba(239,68,68,.12); color: #fca5a5; font-size: 13.5px; font-weight: 700; cursor: pointer; }
     .err { color: #f87171; font-size: 12.5px; margin-top: 8px; display: none; font-weight: 600; }
     .modal-ov { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.92); padding:14px; justify-content:center; align-items:center; }
     .modal-box { width:100%; max-width:390px; background:var(--card); border-radius:16px; padding:14px; border:1px solid rgba(148,163,184,.2); }
@@ -83,6 +84,7 @@
 
       <div id="err-msg" class="err"></div>
       <button id="btn-enviar-form" type="button" class="btn-send" onclick="abrirConfirmacion()">🟢 Enviar Solicitud a Bandeja</button>
+      <button type="button" class="btn-cancel" onclick="cancelarSolicitudMiniApp()">❌ Cancelar solicitud</button>
     </div>
   </div>
 
@@ -522,6 +524,19 @@
       if (!payloadPendiente) return;
       vibrar('success');
       tg.sendData(JSON.stringify(payloadPendiente));
+    }
+
+    function cancelarSolicitudMiniApp() {
+      vibrar('light');
+      const ejecutar = () => {
+        vibrar('warning');
+        tg.sendData(JSON.stringify({ tipo: 'cancelar_solicitud' }));
+      };
+      if (tg.showConfirm) {
+        tg.showConfirm('¿Cancelar esta solicitud para iniciar otra?', (ok) => { if (ok) ejecutar(); });
+      } else {
+        ejecutar();
+      }
     }
 
     function enviarTest() {
