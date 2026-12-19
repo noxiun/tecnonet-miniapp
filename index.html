@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TecnoNet Mini App · Prueba</title>
+  <title>TecnoNet · Formulario FTTH</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -13,29 +13,64 @@
       --hint: var(--tg-theme-hint-color, #94a3b8);
       --btn: var(--tg-theme-button-color, #06b6d4);
       --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --ok: #10b981;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
-    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-    h1 { font-size: 18px; margin: 0 0 6px; }
-    p { font-size: 13.5px; color: var(--hint); margin: 0; line-height: 1.4; }
-    .badge { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,.15); color: #34d399; font-size: 12px; font-weight: 600; }
-    label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; color: var(--hint); }
-    input, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.25); background: var(--bg); color: var(--text); font-size: 14px; }
-    button { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; background: var(--btn); color: var(--btn-text); font-size: 15px; font-weight: 700; cursor: pointer; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); }
+    .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    h1 { font-size: 16.5px; margin: 0 0 6px; }
+    .sub { font-size: 12.5px; color: var(--hint); margin: 2px 0; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-bottom: 6px; background: rgba(6,182,212,.16); color: #22d3ee; }
+    .pill.migra { background: rgba(245,158,11,.18); color: #fbbf24; }
+    label { display: block; font-size: 12px; font-weight: 700; margin: 12px 0 6px; color: var(--hint); text-transform: uppercase; letter-spacing: .03em; }
+    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 15px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .chip.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+    .puerto-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .puerto-grid .chip { text-align: center; padding: 9px 4px; }
+    .btn-send { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: var(--ok); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .err { color: #f87171; font-size: 12.5px; margin-top: 8px; display: none; font-weight: 600; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🤖 TecnoNet Mini App</h1>
-    <p id="saludo">Cargando datos de Telegram...</p>
-    <span class="badge">🔒 Conexión segura · 0% exposición SIGMA</span>
+  <div id="vista-form" style="display:none;">
+    <div class="card">
+      <span id="badge-flujo" class="pill">🟢 ACTIVACIÓN FTTH</span>
+      <h1 id="cli-nombre">Cliente</h1>
+      <p class="sub" id="cli-meta"></p>
+    </div>
+
+    <div class="card">
+      <label for="serial_onu">📡 Serial ONU (últimos 4+ caracteres o completo)</label>
+      <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o HWTC12345678" autocomplete="off" />
+
+      <label>🏷️ VLAN</label>
+      <div id="vlan-chips" class="chips"></div>
+      <input id="vlan_custom" type="text" placeholder="Escribe la VLAN (ej. VLAN 125)" style="display:none;margin-top:8px;" />
+
+      <label for="password_onu">🔑 Contraseña configurada en la ONU</label>
+      <input id="password_onu" type="text" placeholder="Ej. Web@0063 o admin01" autocomplete="off" />
+
+      <label>🔌 Puerto NAP</label>
+      <div id="puerto-chips" class="puerto-grid"></div>
+      <input id="puerto_custom" type="number" min="1" max="64" placeholder="Otro puerto (ej. 24)" style="margin-top:8px;" />
+
+      <div id="err-msg" class="err"></div>
+      <button type="button" class="btn-send" onclick="enviarFormulario()">🟢 Enviar Solicitud a Bandeja</button>
+    </div>
   </div>
 
-  <div class="card">
-    <label for="nota">Mensaje de prueba para el bot</label>
-    <input id="nota" type="text" value="Prueba exitosa desde Mini App TecnoNet" />
-    <button type="button" onclick="enviarAlBot()">🚀 Enviar al Bot</button>
+  <div id="vista-test" style="display:none;">
+    <div class="card">
+      <h1>🤖 TecnoNet Mini App</h1>
+      <p class="sub" id="saludo">Cargando datos de Telegram...</p>
+    </div>
+    <div class="card">
+      <label for="nota">Mensaje de prueba</label>
+      <input id="nota" type="text" value="Prueba exitosa desde Mini App TecnoNet" />
+      <button type="button" class="btn-send" style="background:var(--btn);" onclick="enviarTest()">🚀 Enviar al Bot</button>
+    </div>
   </div>
 
   <script>
@@ -43,12 +78,111 @@
     tg.ready();
     tg.expand();
 
-    const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
-    document.getElementById('saludo').textContent = u
-      ? `Hola ${u.first_name || ''} (@${u.username || 'sin_usuario'}) · ID: ${u.id}`
-      : 'Abre esta página desde el botón del bot en Telegram para ver tu usuario.';
+    const qs = new URLSearchParams(window.location.search);
+    const cod = qs.get('cod') || '';
+    const nom = qs.get('nom') || '';
+    const plan = qs.get('plan') || '';
+    const nap = qs.get('nap') || '';
+    const flujo = qs.get('flujo') || 'activacion';
+    const vlansParam = (qs.get('vlans') || '').split(',').map(v => v.trim()).filter(Boolean);
 
-    function enviarAlBot() {
+    let vlanSel = '';
+    let puertoSel = '';
+
+    if (cod || nom) {
+      document.getElementById('vista-form').style.display = 'block';
+      document.getElementById('cli-nombre').textContent = nom || 'Cliente';
+      document.getElementById('cli-meta').textContent =
+        `📄 ${cod || 'S/C'}` + (plan ? ` · 📶 ${plan}` : '') + (nap ? ` · 📦 ${nap}` : '');
+      const b = document.getElementById('badge-flujo');
+      if (flujo === 'migracion') {
+        b.textContent = '🔄 MIGRACIÓN FTTB → FTTH';
+        b.classList.add('migra');
+      }
+
+      const vWrap = document.getElementById('vlan-chips');
+      const listaVlans = vlansParam.length ? vlansParam : ['VLAN 120', 'VLAN 125', 'VLAN 130', 'VLAN 135'];
+      listaVlans.forEach(v => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = v;
+        btn.onclick = () => {
+          document.querySelectorAll('#vlan-chips .chip').forEach(c => c.classList.remove('active'));
+          btn.classList.add('active');
+          vlanSel = v;
+          document.getElementById('vlan_custom').style.display = 'none';
+        };
+        vWrap.appendChild(btn);
+      });
+      const btnOtraV = document.createElement('button');
+      btnOtraV.type = 'button';
+      btnOtraV.className = 'chip';
+      btnOtraV.textContent = '✏️ Otra';
+      btnOtraV.onclick = () => {
+        document.querySelectorAll('#vlan-chips .chip').forEach(c => c.classList.remove('active'));
+        btnOtraV.classList.add('active');
+        vlanSel = '__otra__';
+        document.getElementById('vlan_custom').style.display = 'block';
+        document.getElementById('vlan_custom').focus();
+      };
+      vWrap.appendChild(btnOtraV);
+
+      const pWrap = document.getElementById('puerto-chips');
+      for (let i = 1; i <= 16; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = String(i);
+        btn.onclick = () => {
+          document.querySelectorAll('#puerto-chips .chip').forEach(c => c.classList.remove('active'));
+          btn.classList.add('active');
+          puertoSel = String(i);
+          document.getElementById('puerto_custom').value = '';
+        };
+        pWrap.appendChild(btn);
+      }
+      document.getElementById('puerto_custom').addEventListener('input', (e) => {
+        if (e.target.value.trim()) {
+          document.querySelectorAll('#puerto-chips .chip').forEach(c => c.classList.remove('active'));
+          puertoSel = e.target.value.trim();
+        }
+      });
+    } else {
+      document.getElementById('vista-test').style.display = 'block';
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      document.getElementById('saludo').textContent = u
+        ? `Hola ${u.first_name || ''} (@${u.username || 'sin_usuario'}) · ID: ${u.id}`
+        : 'Abre esta página desde Telegram.';
+    }
+
+    function mostrarError(txt) {
+      const el = document.getElementById('err-msg');
+      el.textContent = txt;
+      el.style.display = 'block';
+    }
+
+    function enviarFormulario() {
+      const serial = document.getElementById('serial_onu').value.trim().toUpperCase();
+      let vlanFinal = vlanSel === '__otra__' ? document.getElementById('vlan_custom').value.trim() : vlanSel;
+      const pass = document.getElementById('password_onu').value.trim();
+      const puerto = (document.getElementById('puerto_custom').value.trim() || puertoSel).trim();
+
+      if (!serial || serial.length < 4) return mostrarError('⚠️ Ingresa el Serial de la ONU (mínimo 4 caracteres).');
+      if (!vlanFinal) return mostrarError('⚠️ Selecciona o escribe una VLAN.');
+      if (!pass) return mostrarError('⚠️ Ingresa la contraseña de la ONU.');
+      if (!puerto) return mostrarError('⚠️ Selecciona el Puerto NAP.');
+
+      tg.sendData(JSON.stringify({
+        tipo: 'solicitud_ftth',
+        serial_onu: serial,
+        vlan: vlanFinal,
+        password_onu: pass,
+        puerto_nap: puerto,
+      }));
+    }
+
+    function enviarTest() {
       const nota = document.getElementById('nota').value.trim() || 'Prueba OK';
       tg.sendData(JSON.stringify({ tipo: 'hola_mundo', nota }));
     }
