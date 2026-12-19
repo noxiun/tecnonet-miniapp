@@ -38,7 +38,10 @@
     #scan-modal { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.94); padding:16px; flex-direction:column; justify-content:center; align-items:center; }
     #scan-box { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:14px; text-align:center; }
     #reader { width:100%; border-radius:10px; overflow:hidden; margin-top:10px; }
-    .btn-close-scan { margin-top:12px; width:100%; padding:11px; border:0; border-radius:10px; background:#ef4444; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
+    .scan-tools { display:flex; gap:8px; margin-top:10px; }
+    .btn-tool { flex:1; padding:9px 6px; border-radius:9px; border:1px solid rgba(148,163,184,.3); background:var(--bg); color:var(--text); font-size:12.5px; font-weight:700; cursor:pointer; }
+    .btn-tool.on { background:var(--btn); color:var(--btn-text); border-color:var(--btn); }
+    .btn-close-scan { margin-top:10px; width:100%; padding:11px; border:0; border-radius:10px; background:#ef4444; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -75,8 +78,12 @@
   <div id="scan-modal">
     <div id="scan-box">
       <strong style="font-size:15px;">📊 Escanear Código de Barras (ONU)</strong>
-      <p class="sub" style="margin-top:4px;">Alinea el código de barras horizontal dentro del recuadro</p>
+      <p class="sub" style="margin-top:4px;">Aleja el teléfono ~15 cm para que enfoque nítido (usa Zoom 2x si es pequeña)</p>
       <div id="reader"></div>
+      <div class="scan-tools">
+        <button type="button" id="btn-zoom" class="btn-tool" onclick="ciclarZoom()">🔍 Zoom: 2x</button>
+        <button type="button" id="btn-torch" class="btn-tool" onclick="toggleLinterna()">🔦 Linterna</button>
+      </div>
       <p id="scan-err" class="err"></p>
       <button type="button" class="btn-close-scan" onclick="cerrarEscanerBarras()">✖ Cerrar cámara</button>
     </div>
@@ -110,6 +117,8 @@
     let vlanSel = '';
     let puertoSel = '';
     let scannerInst = null;
+    let zoomNivel = 2;
+    let linternaOn = false;
 
     function vibrar() {
       try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
@@ -204,11 +213,21 @@
             F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
             F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF
           ],
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           verbose: false
         });
         await scannerInst.start(
           { facingMode: 'environment' },
-          { fps: 12, qrbox: { width: 270, height: 100 } },
+          {
+            fps: 15,
+            qrbox: { width: 280, height: 95 },
+            videoConstraints: {
+              facingMode: 'environment',
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              focusMode: { ideal: 'continuous' }
+            }
+          },
           (decodedText) => {
             const raw = (decodedText || '').trim();
             // Ignorar si leyó la barra de MAC (ej. 78-1D-4A-7E-D3-CF o 78:1D:...)
@@ -226,10 +245,46 @@
           },
           () => {}
         );
+        zoomNivel = 2;
+        linternaOn = false;
+        document.getElementById('btn-zoom').textContent = '🔍 Zoom: 2x';
+        document.getElementById('btn-torch').classList.remove('on');
+        aplicarCamaraConstraints();
       } catch (err) {
         errEl.textContent = '⚠️ No se pudo abrir la cámara (revisa permisos en Telegram) o escribe el serial manualmente.';
         errEl.style.display = 'block';
       }
+    }
+
+    async function aplicarCamaraConstraints() {
+      if (!scannerInst) return;
+      try {
+        const track = scannerInst.getRunningTrack && scannerInst.getRunningTrack();
+        const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+        const adv = {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+        if (caps.zoom) {
+          const zMax = caps.zoom.max || 4;
+          const zMin = caps.zoom.min || 1;
+          adv.zoom = Math.min(zMax, Math.max(zMin, zoomNivel));
+        }
+        if (caps.torch) adv.torch = linternaOn;
+        if (Object.keys(adv).length && scannerInst.applyVideoConstraints) {
+          await scannerInst.applyVideoConstraints({ advanced: [adv] });
+        }
+      } catch (e) {}
+    }
+
+    function ciclarZoom() {
+      zoomNivel = zoomNivel === 1 ? 2 : (zoomNivel === 2 ? 3 : 1);
+      document.getElementById('btn-zoom').textContent = `🔍 Zoom: ${zoomNivel}x`;
+      aplicarCamaraConstraints();
+    }
+
+    function toggleLinterna() {
+      linternaOn = !linternaOn;
+      document.getElementById('btn-torch').classList.toggle('on', linternaOn);
+      aplicarCamaraConstraints();
     }
 
     async function cerrarEscanerBarras() {
