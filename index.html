@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TecnoNet · Formulario FTTH</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #0f172a);
@@ -34,6 +35,10 @@
     .puerto-grid .chip { text-align: center; padding: 9px 4px; }
     .btn-send { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: var(--ok); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .err { color: #f87171; font-size: 12.5px; margin-top: 8px; display: none; font-weight: 600; }
+    #scan-modal { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.94); padding:16px; flex-direction:column; justify-content:center; align-items:center; }
+    #scan-box { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:14px; text-align:center; }
+    #reader { width:100%; border-radius:10px; overflow:hidden; margin-top:10px; }
+    .btn-close-scan { margin-top:12px; width:100%; padding:11px; border:0; border-radius:10px; background:#ef4444; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -45,10 +50,10 @@
     </div>
 
     <div class="card">
-      <label for="serial_onu">📡 Serial ONU (manual o escaneado)</label>
+      <label for="serial_onu">📡 Serial ONU (manual o código de barras)</label>
       <div class="input-row">
         <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o HWTC12345678" autocomplete="off" />
-        <button type="button" class="btn-scan" onclick="escanearSerial()">📷 Escanear</button>
+        <button type="button" class="btn-scan" onclick="abrirEscanerBarras()">📷 Barras</button>
       </div>
 
       <label>🏷️ VLAN</label>
@@ -64,6 +69,16 @@
 
       <div id="err-msg" class="err"></div>
       <button type="button" class="btn-send" onclick="enviarFormulario()">🟢 Enviar Solicitud a Bandeja</button>
+    </div>
+  </div>
+
+  <div id="scan-modal">
+    <div id="scan-box">
+      <strong style="font-size:15px;">📊 Escanear Código de Barras (ONU)</strong>
+      <p class="sub" style="margin-top:4px;">Alinea el código de barras horizontal dentro del recuadro</p>
+      <div id="reader"></div>
+      <p id="scan-err" class="err"></p>
+      <button type="button" class="btn-close-scan" onclick="cerrarEscanerBarras()">✖ Cerrar cámara</button>
     </div>
   </div>
 
@@ -94,6 +109,7 @@
 
     let vlanSel = '';
     let puertoSel = '';
+    let scannerInst = null;
 
     function vibrar() {
       try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
@@ -169,22 +185,57 @@
         : 'Abre esta página desde Telegram.';
     }
 
-    function escanearSerial() {
-      if (!tg.showScanQrPopup) {
-        mostrarError('⚠️ Tu versión de Telegram no soporta escáner integrado. Escribe el serial manualmente.');
+    async function abrirEscanerBarras() {
+      const modal = document.getElementById('scan-modal');
+      const errEl = document.getElementById('scan-err');
+      errEl.style.display = 'none';
+      modal.style.display = 'flex';
+
+      if (typeof Html5Qrcode === 'undefined') {
+        errEl.textContent = '⚠️ No cargó el lector de barras. Escribe el serial manualmente.';
+        errEl.style.display = 'block';
         return;
       }
-      tg.showScanQrPopup({ text: 'Apunta al código de barras o QR del Serial ONU' }, (texto) => {
-        const raw = (texto || '').trim();
-        if (!raw) return false;
-        // Limpiar prefijos típicos de etiquetas (ej. "SN: HWTC12345678")
-        const limpio = raw.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
-        document.getElementById('serial_onu').value = limpio;
-        document.getElementById('err-msg').style.display = 'none';
-        try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-        tg.closeScanQrPopup();
-        return true;
-      });
+
+      try {
+        const F = Html5QrcodeSupportedFormats;
+        scannerInst = new Html5Qrcode('reader', {
+          formatsToSupport: [
+            F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
+            F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF
+          ],
+          verbose: false
+        });
+        await scannerInst.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: { width: 270, height: 100 } },
+          (decodedText) => {
+            const limpio = (decodedText || '')
+              .replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '')
+              .trim()
+              .toUpperCase();
+            if (limpio) {
+              document.getElementById('serial_onu').value = limpio;
+              document.getElementById('err-msg').style.display = 'none';
+              try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+              cerrarEscanerBarras();
+            }
+          },
+          () => {}
+        );
+      } catch (err) {
+        errEl.textContent = '⚠️ No se pudo abrir la cámara (revisa permisos en Telegram) o escribe el serial manualmente.';
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function cerrarEscanerBarras() {
+      if (scannerInst) {
+        try { await scannerInst.stop(); } catch (e) {}
+        try { await scannerInst.clear(); } catch (e) {}
+        scannerInst = null;
+      }
+      document.getElementById('scan-modal').style.display = 'none';
     }
 
     function mostrarError(txt) {
