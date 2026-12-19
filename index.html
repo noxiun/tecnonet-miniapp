@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TecnoNet · Formulario FTTH</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #0f172a);
@@ -24,10 +24,10 @@
     .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-bottom: 6px; background: rgba(6,182,212,.16); color: #22d3ee; }
     .pill.migra { background: rgba(245,158,11,.18); color: #fbbf24; }
     label { display: block; font-size: 12px; font-weight: 700; margin: 12px 0 6px; color: var(--hint); text-transform: uppercase; letter-spacing: .03em; }
-    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 15px; }
+    input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 15px; }
     .input-row { display: flex; gap: 8px; align-items: stretch; }
     .input-row input { flex: 1; min-width: 0; }
-    .btn-scan { padding: 0 13px; border-radius: 10px; border: 1px solid rgba(6,182,212,.45); background: rgba(6,182,212,.15); color: #22d3ee; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-scan { padding: 0 14px; border-radius: 10px; border: 1px solid rgba(6,182,212,.45); background: rgba(6,182,212,.15); color: #22d3ee; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .chip { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.28); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
     .chip.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
@@ -35,14 +35,20 @@
     .puerto-grid .chip { text-align: center; padding: 9px 4px; }
     .btn-send { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: var(--ok); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .err { color: #f87171; font-size: 12.5px; margin-top: 8px; display: none; font-weight: 600; }
-    .cand-box { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(6,182,212,.1); border: 1px solid rgba(6,182,212,.3); display: none; }
-    .modal-ov { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.88); padding:16px; justify-content:center; align-items:center; }
-    .modal-box { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:16px; border:1px solid rgba(148,163,184,.2); }
+    .modal-ov { display:none; position:fixed; inset:0; z-index:999; background:rgba(2,6,23,.92); padding:14px; justify-content:center; align-items:center; }
+    .modal-box { width:100%; max-width:390px; background:var(--card); border-radius:16px; padding:14px; border:1px solid rgba(148,163,184,.2); }
+    .cam-wrap { position:relative; width:100%; height:240px; border-radius:12px; overflow:hidden; background:#000; margin-top:8px; }
+    .cam-wrap video { width:100%; height:100%; object-fit:cover; }
+    .laser-box { position:absolute; left:7%; right:7%; top:50%; height:56px; transform:translateY(-50%); border:2px solid #22d3ee; border-radius:8px; box-shadow:0 0 0 9999px rgba(2,6,23,.55); pointer-events:none; }
+    .laser-line { position:absolute; left:4%; right:4%; top:50%; height:2px; background:#ef4444; box-shadow:0 0 8px #ef4444; }
+    .scan-tools { display:flex; gap:6px; margin-top:10px; }
+    .btn-tool { flex:1; padding:9px 4px; border-radius:9px; border:1px solid rgba(148,163,184,.3); background:var(--bg); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; }
+    .btn-tool.on { background:var(--btn); color:var(--btn-text); border-color:var(--btn); }
     .res-row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid rgba(148,163,184,.14); font-size:13.5px; }
     .res-row:last-child { border-bottom:0; }
     .res-k { color:var(--hint); font-weight:600; }
     .res-v { font-weight:700; text-align:right; word-break:break-word; }
-    .modal-btns { display:flex; gap:8px; margin-top:14px; }
+    .modal-btns { display:flex; gap:8px; margin-top:12px; }
     .modal-btns button { flex:1; padding:12px; border:0; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; }
   </style>
 </head>
@@ -55,15 +61,10 @@
     </div>
 
     <div class="card">
-      <label for="serial_onu">📡 Serial ONU (manual o foto macro)</label>
+      <label for="serial_onu">📡 Serial ONU (manual o código de barras)</label>
       <div class="input-row">
         <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o ZICGCA55D978" autocomplete="off" />
-        <button type="button" class="btn-scan" onclick="document.getElementById('foto-macro').click()">📷 Macro</button>
-        <input id="foto-macro" type="file" accept="image/*" capture="environment" style="display:none;" onchange="procesarFotoMacro(this)" />
-      </div>
-      <div id="cand-box" class="cand-box">
-        <div class="sub" style="margin-bottom:6px;color:#22d3ee;font-weight:700;">Códigos detectados en la etiqueta (toca el correcto):</div>
-        <div id="cand-chips" class="chips"></div>
+        <button type="button" class="btn-scan" onclick="abrirEscanerBarras()">📊 Escanear</button>
       </div>
 
       <label>🏷️ VLAN</label>
@@ -79,6 +80,25 @@
 
       <div id="err-msg" class="err"></div>
       <button type="button" class="btn-send" onclick="abrirConfirmacion()">🟢 Enviar Solicitud a Bandeja</button>
+    </div>
+  </div>
+
+  <div id="scan-modal" class="modal-ov">
+    <div class="modal-box" style="text-align:center;">
+      <strong style="font-size:15px;">📊 Escáner de Código de Barras (SN)</strong>
+      <p class="sub" style="margin-top:4px;">Centra <b>solo la barra del Serial</b> dentro de la franja roja</p>
+      <div class="cam-wrap">
+        <video id="scan-video" playsinline muted autoplay></video>
+        <div class="laser-box"><div class="laser-line"></div></div>
+      </div>
+      <div class="scan-tools">
+        <button type="button" id="btn-lente" class="btn-tool" onclick="cambiarLente()">📷 Lente</button>
+        <button type="button" id="btn-zoom" class="btn-tool" onclick="ciclarZoom()">🔍 2x</button>
+        <button type="button" id="btn-torch" class="btn-tool" onclick="toggleLinterna()">🔦 Luz</button>
+      </div>
+      <p id="scan-status" class="sub" style="margin-top:8px;">Enfocando código de barras...</p>
+      <p id="scan-err" class="err"></p>
+      <button type="button" style="margin-top:10px;width:100%;padding:11px;border:0;border-radius:10px;background:#ef4444;color:#fff;font-weight:700;font-size:14px;cursor:pointer;" onclick="cerrarEscanerBarras()">✖ Cerrar</button>
     </div>
   </div>
 
@@ -106,7 +126,7 @@
     </div>
   </div>
 
-  <div id="reader-tmp" style="display:none;"></div>
+  <canvas id="scan-canvas" style="display:none;"></canvas>
 
   <script>
     const tg = window.Telegram.WebApp;
@@ -124,6 +144,16 @@
     let vlanSel = '';
     let puertoSel = '';
     let payloadPendiente = null;
+
+    let mediaStream = null;
+    let scanTimer = null;
+    let camarasTras = [];
+    let camIdx = 0;
+    let zoomNivel = 2;
+    let linternaOn = false;
+    let ultimaLectura = '';
+    let conteoLectura = 0;
+    let zxingReader = null;
 
     function vibrar() {
       try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
@@ -210,69 +240,182 @@
         : 'Abre esta página desde Telegram.';
     }
 
-    async function procesarFotoMacro(input) {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (!file) return;
-      document.getElementById('err-msg').style.display = 'none';
-      const candBox = document.getElementById('cand-box');
-      const candChips = document.getElementById('cand-chips');
-      candBox.style.display = 'none';
-      candChips.innerHTML = '';
+    async function abrirEscanerBarras() {
+      document.getElementById('scan-err').style.display = 'none';
+      document.getElementById('scan-status').textContent = 'Iniciando cámara de alta precisión...';
+      document.getElementById('scan-modal').style.display = 'flex';
+      ultimaLectura = '';
+      conteoLectura = 0;
+      zoomNivel = 2;
+      linternaOn = false;
+      document.getElementById('btn-zoom').textContent = '🔍 2x';
+      document.getElementById('btn-torch').classList.remove('on');
 
-      const encontrados = new Set();
-      // 1) Intentar BarcodeDetector nativo (lee múltiples códigos de barras 1D en la misma foto)
-      if ('BarcodeDetector' in window) {
-        try {
-          const bmp = await createImageBitmap(file);
-          const det = new BarcodeDetector({ formats: ['code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'itf'] });
-          const res = await det.detect(bmp);
-          res.forEach(r => {
-            const raw = (r.rawValue || '').trim();
-            if (raw && !/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw)) {
-              const limpio = raw.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
-              if (limpio.length >= 6) encontrados.add(limpio);
-            }
-          });
-        } catch (e) {}
+      if (!zxingReader && typeof ZXing !== 'undefined') {
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.CODE_128,
+          ZXing.BarcodeFormat.CODE_39,
+          ZXing.BarcodeFormat.CODE_93,
+          ZXing.BarcodeFormat.CODABAR,
+          ZXing.BarcodeFormat.ITF,
+          ZXing.BarcodeFormat.EAN_13
+        ]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        zxingReader = new ZXing.MultiFormatReader();
+        zxingReader.setHints(hints);
       }
-      // 2) Respaldo con Html5Qrcode.scanFile sobre la foto en alta resolución
-      if (encontrados.size === 0 && typeof Html5Qrcode !== 'undefined') {
+
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const videos = devs.filter(d => d.kind === 'videoinput');
+        camarasTras = videos.filter(d => /back|rear|environment|macro/i.test(d.label));
+        if (!camarasTras.length) camarasTras = videos;
+        camIdx = 0;
+        await iniciarStreamCamara();
+      } catch (e) {
+        await iniciarStreamCamara();
+      }
+    }
+
+    async function iniciarStreamCamara() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      if (scanTimer) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+      }
+      const video = document.getElementById('scan-video');
+      const dev = camarasTras[camIdx];
+      const videoCfg = dev && dev.deviceId
+        ? { deviceId: { exact: dev.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        : { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } };
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoCfg, audio: false });
+        video.srcObject = mediaStream;
+        await video.play();
+        document.getElementById('btn-lente').textContent = camarasTras.length > 1 ? `📷 Lente ${camIdx + 1}/${camarasTras.length}` : '📷 Lente';
+        document.getElementById('scan-status').textContent = 'Alinea el código de barras en la línea roja...';
+        await aplicarTrackConfig();
+        iniciarBucleEscaneo();
+      } catch (err) {
+        const errEl = document.getElementById('scan-err');
+        errEl.textContent = '⚠️ Sin acceso a cámara. Escribe el serial manualmente.';
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function aplicarTrackConfig() {
+      if (!mediaStream) return;
+      const track = mediaStream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return;
+      try {
+        const caps = track.getCapabilities();
+        const adv = {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+        if (caps.zoom) {
+          adv.zoom = Math.min(caps.zoom.max || 4, Math.max(caps.zoom.min || 1, zoomNivel));
+        }
+        if (caps.torch) adv.torch = linternaOn;
+        if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
+      } catch (e) {}
+    }
+
+    function cambiarLente() {
+      if (camarasTras.length <= 1) return;
+      camIdx = (camIdx + 1) % camarasTras.length;
+      iniciarStreamCamara();
+    }
+
+    function ciclarZoom() {
+      zoomNivel = zoomNivel === 1 ? 2 : (zoomNivel === 2 ? 3 : 1);
+      document.getElementById('btn-zoom').textContent = `🔍 ${zoomNivel}x`;
+      aplicarTrackConfig();
+    }
+
+    function toggleLinterna() {
+      linternaOn = !linternaOn;
+      document.getElementById('btn-torch').classList.toggle('on', linternaOn);
+      aplicarTrackConfig();
+    }
+
+    function iniciarBucleEscaneo() {
+      const video = document.getElementById('scan-video');
+      const canvas = document.getElementById('scan-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const detectorNativo = ('BarcodeDetector' in window)
+        ? new BarcodeDetector({ formats: ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13'] })
+        : null;
+
+      let ocup = false;
+      scanTimer = setInterval(async () => {
+        if (ocup || video.readyState < 2 || !video.videoWidth) return;
+        ocup = true;
         try {
-          const F = Html5QrcodeSupportedFormats;
-          const qr = new Html5Qrcode('reader-tmp', {
-            formatsToSupport: [F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR, F.EAN_13, F.ITF],
-            verbose: false
-          });
-          const raw = await qr.scanFile(file, false);
-          if (raw && !/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(raw.trim())) {
-            const limpio = raw.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
-            if (limpio.length >= 6) encontrados.add(limpio);
+          // Recortar únicamente la franja central del láser (evita leer códigos vecinos)
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const cw = Math.floor(vw * 0.86);
+          const ch = Math.floor(vh * 0.24);
+          const sx = Math.floor((vw - cw) / 2);
+          const sy = Math.floor((vh - ch) / 2);
+          canvas.width = cw;
+          canvas.height = ch;
+          ctx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
+
+          let textoLeido = '';
+          if (detectorNativo) {
+            const res = await detectorNativo.detect(canvas);
+            if (res && res.length) textoLeido = (res[0].rawValue || '').trim();
+          }
+          if (!textoLeido && zxingReader && typeof ZXing !== 'undefined') {
+            try {
+              const imgData = ctx.getImageData(0, 0, cw, ch);
+              const lum = new ZXing.RGBLuminanceSource(imgData.data, cw, ch);
+              const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+              const resZ = zxingReader.decode(bmp);
+              if (resZ) textoLeido = (resZ.getText() || '').trim();
+            } catch (e) {}
+          }
+
+          if (textoLeido) {
+            // Ignorar MACs (XX-XX-XX-XX-XX-XX o XX:XX:...)
+            if (/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(textoLeido)) {
+              document.getElementById('scan-status').textContent = '⚠️ Apunta al Serial (no a la MAC)';
+            } else {
+              const limpio = textoLeido.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
+              if (limpio.length >= 6) {
+                if (limpio === ultimaLectura) {
+                  conteoLectura += 1;
+                } else {
+                  ultimaLectura = limpio;
+                  conteoLectura = 1;
+                  document.getElementById('scan-status').textContent = `🔎 Verificando: ${limpio}...`;
+                }
+                if (conteoLectura >= 2) {
+                  document.getElementById('serial_onu').value = limpio;
+                  document.getElementById('err-msg').style.display = 'none';
+                  try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+                  cerrarEscanerBarras();
+                }
+              }
+            }
           }
         } catch (e) {}
-      }
+        ocup = false;
+      }, 160);
+    }
 
-      const lista = Array.from(encontrados);
-      if (lista.length === 1) {
-        document.getElementById('serial_onu').value = lista[0];
-        try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-      } else if (lista.length > 1) {
-        lista.forEach(codBar => {
-          const c = document.createElement('button');
-          c.type = 'button';
-          c.className = 'chip';
-          c.textContent = codBar;
-          c.onclick = () => {
-            vibrar();
-            document.getElementById('serial_onu').value = codBar;
-            candBox.style.display = 'none';
-          };
-          candChips.appendChild(c);
-        });
-        candBox.style.display = 'block';
-      } else {
-        mostrarError('⚠️ No se detectó un código de barras legible en la foto. Acércalo en modo Macro o escríbelo manualmente.');
+    function cerrarEscanerBarras() {
+      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
       }
+      document.getElementById('scan-modal').style.display = 'none';
     }
 
     function mostrarError(txt) {
