@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TecnoNet · Mi Jornada</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --card: var(--tg-theme-secondary-bg-color, #151f32);
+      --surface: rgba(15, 23, 42, .65);
+      --border: rgba(148, 163, 184, .22);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #06b6d4);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px 12px 24px; background: var(--bg); color: var(--text); }
+    .hero { background: linear-gradient(145deg, var(--card), rgba(16,185,129,.10)); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; margin-bottom: 10px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(16,185,129,.16); color: #34d399; }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    h1 { font-size: 16.5px; margin: 0 0 3px; }
+    .sub { font-size: 12px; color: var(--hint); margin: 0; }
+    .prog-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(148,163,184,.18); margin-top: 9px; overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--btn), var(--ok)); transition: width .35s ease; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; transition: transform .1s ease; }
+    .tab:active { transform: scale(0.95); }
+    .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--hint); text-transform: uppercase; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin: 4px 0 2px; line-height: 1.1; }
+    .kpi-sub { font-size: 11.5px; color: var(--hint); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
+    .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--hint); margin-bottom: 9px; }
+    .row-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.12); font-size: 13px; }
+    .row-item:last-child { border-bottom: 0; }
+    .cli-card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 10px 11px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cli-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(6,182,212,.15); color: #22d3ee; white-space: nowrap; }
+    .cli-tag.mig { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .bar-wrap { margin-bottom: 9px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+    .bar-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(148,163,184,.16); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--warn), var(--err)); }
+    .panel-tab { display: none; }
+    .panel-tab.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-top">
+      <span class="pill">👷 MI JORNADA</span>
+      <span id="j-fecha" class="badge">--/--/----</span>
+    </div>
+    <h1 id="j-nom">Técnico</h1>
+    <p id="j-ef" class="sub">Desempeño del día</p>
+    <div class="prog-track"><div id="j-prog" class="prog-fill"></div></div>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab active" onclick="verTab('dia', this)">📊 Mi Día</button>
+    <button type="button" class="tab" id="btn-tab-cli" onclick="verTab('clientes', this)">📋 Clientes (0)</button>
+    <button type="button" class="tab" onclick="verTab('pausas', this)">⚠️ Pausas</button>
+  </div>
+
+  <div id="tab-dia" class="panel-tab active">
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-lbl">✅ Activados Hoy</div>
+        <div id="k-act" class="kpi-val" style="color:#34d399;">0</div>
+        <div id="k-mes-act" class="kpi-sub">Mes: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">🔄 Migrados Hoy</div>
+        <div id="k-mig" class="kpi-val" style="color:#fbbf24;">0</div>
+        <div id="k-mes-mig" class="kpi-sub">Mes: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">⏱️ Prom. Pausa</div>
+        <div id="k-prom" class="kpi-val" style="font-size:20px;">0 seg</div>
+        <div id="k-totp" class="kpi-sub">Total: 0 seg</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">🕒 Horario</div>
+        <div id="k-ini" class="kpi-val" style="font-size:17px;">--:--</div>
+        <div id="k-ult" class="kpi-sub">Última: --:--</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📌 Resumen Mensual</div>
+      <div class="row-item"><span>Total activaciones + migraciones del mes</span><b id="r-mes-tot">0</b></div>
+      <div class="row-item"><span>Motivo de pausa más frecuente</span><b id="r-mot">--</b></div>
+    </div>
+  </div>
+
+  <div id="tab-clientes" class="panel-tab">
+    <div id="cli-lista"></div>
+  </div>
+
+  <div id="tab-pausas" class="panel-tab">
+    <div class="card">
+      <div class="card-title">⚠️ Desglose de Pausas de Hoy</div>
+      <div id="pausas-bars"></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const qs = new URLSearchParams(window.location.search);
+    let d = {};
+    try { d = JSON.parse(qs.get('d') || '{}'); } catch (e) { d = {}; }
+
+    function verTab(nombre, btn) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel-tab').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${nombre}`).classList.add('active');
+    }
+
+    document.getElementById('j-fecha').textContent = d.f || '--/--/----';
+    document.getElementById('j-nom').textContent = d.nom || 'Técnico';
+    const totHoy = (d.ah || 0) + (d.mh || 0);
+    const maxHoy = d.mx || 0;
+    const pct = maxHoy > 0 ? Math.min(100, Math.round((totHoy / maxHoy) * 100)) : 100;
+    document.getElementById('j-prog').style.width = `${pct}%`;
+    document.getElementById('j-ef').textContent = maxHoy > 0
+      ? `${d.ef || 'Buen desempeño'} · ${totHoy}/${maxHoy} (${pct}%)`
+      : (d.ef || 'Resumen de jornada');
+
+    document.getElementById('k-act').textContent = d.ah ?? 0;
+    document.getElementById('k-mes-act').textContent = `Mes: ${d.am ?? 0}`;
+    document.getElementById('k-mig').textContent = d.mh ?? 0;
+    document.getElementById('k-mes-mig').textContent = `Mes: ${d.mm ?? 0}`;
+    document.getElementById('k-prom').textContent = d.pp || '0 seg';
+    document.getElementById('k-totp').textContent = `Total: ${d.tp || '0 seg'}`;
+    document.getElementById('k-ini').textContent = d.hi || '--:--';
+    document.getElementById('k-ult').textContent = `Última: ${d.hu || '--:--'}`;
+    document.getElementById('r-mes-tot').textContent = (d.am || 0) + (d.mm || 0);
+    document.getElementById('r-mot').textContent = d.mt || 'Ninguno';
+
+    const clis = d.clis || [];
+    document.getElementById('btn-tab-cli').textContent = `📋 Clientes (${clis.length})`;
+    const cliEl = document.getElementById('cli-lista');
+    cliEl.innerHTML = clis.length
+      ? clis.map(([nomC, codC, tipoC, stC, hrC]) => `
+        <div class="cli-card">
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;word-break:break-word;">${stC} ${nomC}</div>
+            <div class="sub" style="margin-top:2px;">📄 ${codC || 'S/C'} · 🕒 ${hrC || '--'}</div>
+          </div>
+          <span class="cli-tag ${tipoC === 'MIGRA' ? 'mig' : ''}">${tipoC}</span>
+        </div>`).join('')
+      : '<div class="card"><p class="sub">Sin clientes registrados hoy.</p></div>';
+
+    const pausasEl = document.getElementById('pausas-bars');
+    const mots = d.mots || [];
+    if (!mots.length) {
+      pausasEl.innerHTML = '<p class="sub">🎉 ¡Excelente! No tuviste pausas hoy.</p>';
+    } else {
+      const maxM = Math.max(...mots.map(x => Number(x[1]) || 0), 1);
+      pausasEl.innerHTML = mots.map(([m, cnt]) => {
+        const w = Math.round(((Number(cnt) || 0) / maxM) * 100);
+        return `
+          <div class="bar-wrap">
+            <div class="bar-head"><span>${m}</span><span>${cnt}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
