@@ -103,6 +103,8 @@
     .res-v { font-weight: 700; text-align: right; word-break: break-word; }
     .modal-btns { display: flex; gap: 8px; margin-top: 12px; }
     .modal-btns button { flex: 1; padding: 12px; border: 0; border-radius: 10px; font-weight: 700; font-size: 14px; }
+    .brand-hint { display: none; margin-top: 7px; font-size: 12px; font-weight: 700; color: #38bdf8; }
+    .brand-hint.warn { color: #fbbf24; }
   </style>
 </head>
 <body>
@@ -126,6 +128,7 @@
         <input id="serial_onu" type="text" placeholder="Ej. 5EC9 o ZICGCA55D978" autocomplete="off" oninput="onCampoCambio()" />
         <button type="button" class="btn-scan" onclick="abrirEscanerBarras()">📊 Escanear</button>
       </div>
+      <div id="onu-brand-hint" class="brand-hint"></div>
     </div>
 
     <div id="step-vlan" class="step-card">
@@ -338,8 +341,51 @@
       });
     }
 
+    const MARCAS_ONU = [
+      { pref: 'HWTC', nombre: 'Huawei' },
+      { pref: 'ZTEG', nombre: 'ZTE' },
+      { pref: 'ZICG', nombre: 'ACL / ZICG GPON' },
+      { pref: 'FHTT', nombre: 'FiberHome' },
+      { pref: 'ALCL', nombre: 'Nokia / Alcatel' },
+      { pref: 'TPLG', nombre: 'TP-Link' },
+      { pref: 'TPPL', nombre: 'TP-Link' },
+      { pref: 'VSOL', nombre: 'V-SOL' },
+      { pref: 'UBNT', nombre: 'Ubiquiti' },
+      { pref: 'CDTC', nombre: 'CDATA' },
+      { pref: 'BDCM', nombre: 'Broadcom GPON' },
+      { pref: 'CIGG', nombre: 'CIG GPON' },
+      { pref: 'RTKG', nombre: 'Realtek GPON' },
+    ];
+
+    function detectarMarcaOnu(serial) {
+      const s = (serial || '').trim().toUpperCase();
+      if (!s) return null;
+      const m = MARCAS_ONU.find(x => s.startsWith(x.pref));
+      if (m) return { texto: `📡 Marca detectada: ${m.nombre} (${m.pref})`, warn: false };
+      if (/^[0-9A-F]{4}$/.test(s) || (s.length >= 4 && s.length < 8)) {
+        return { texto: `ℹ️ Serial corto manual (${s.length} caracteres)`, warn: false };
+      }
+      if (/^([0-9A-F]{2}[:\-]){5}[0-9A-F]{2}$/.test(s)) {
+        return { texto: '⚠️ Parece una dirección MAC, ingresa el Serial ONU', warn: true };
+      }
+      if (/^[A-Z0-9]{8,20}$/.test(s)) {
+        return { texto: '✅ Formato de Serial ONU válido', warn: false };
+      }
+      return null;
+    }
+
     function onCampoCambio() {
       document.getElementById('err-msg').style.display = 'none';
+      const serialVal = document.getElementById('serial_onu').value.trim().toUpperCase();
+      const bh = document.getElementById('onu-brand-hint');
+      const infoMarca = detectarMarcaOnu(serialVal);
+      if (infoMarca) {
+        bh.textContent = infoMarca.texto;
+        bh.classList.toggle('warn', !!infoMarca.warn);
+        bh.style.display = 'block';
+      } else {
+        bh.style.display = 'none';
+      }
       let completos = 0;
       PASOS.forEach(p => {
         const valido = p.ok(p.val());
@@ -540,17 +586,31 @@
           }
 
           if (textoLeido) {
-            if (/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(textoLeido)) {
-              document.getElementById('scan-status').textContent = '⚠️ Apunta al Serial (no a la MAC)';
+            const rawTrim = textoLeido.trim();
+            const sinSep = rawTrim.replace(/[:\-\s]/g, '').toUpperCase();
+            const esPrefijoOnu = MARCAS_ONU.some(x => sinSep.startsWith(x.pref));
+            const esHexMac = /^[0-9A-F]{12}$/.test(sinSep) && !esPrefijoOnu;
+            const esMac = /^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/.test(rawTrim)
+              || esHexMac
+              || /^(mac|lan\s*mac|wan\s*mac|wlan\s*mac|en|d-sn|dsn|model|p\/n|pin)\b/i.test(rawTrim);
+            if (esMac) {
+              document.getElementById('scan-status').textContent = '⚠️ MAC ignorada, apunta solo al Serial (SN)';
             } else {
-              const limpio = textoLeido.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
-              if (limpio.length >= 6) {
+              const limpio = rawTrim.replace(/^(s\/n|sn|serial)\s*[:=\-]?\s*/i, '').trim().toUpperCase();
+              const esSoloDigitos = /^\d+$/.test(limpio);
+              const tieneLetraYNum = /[A-Z]/.test(limpio) && /\d/.test(limpio);
+              if (esSoloDigitos || limpio.length < 8 || !tieneLetraYNum) {
+                document.getElementById('scan-status').textContent = '🔎 Enfoca la barra del Serial ONU (SN)...';
+              } else {
+                const marca = MARCAS_ONU.find(x => limpio.startsWith(x.pref));
                 if (limpio === ultimaLectura) {
                   conteoLectura += 1;
                 } else {
                   ultimaLectura = limpio;
                   conteoLectura = 1;
-                  document.getElementById('scan-status').textContent = `🔎 Verificando: ${limpio}...`;
+                  document.getElementById('scan-status').textContent = marca
+                    ? `🔎 Verificando ${marca.nombre}: ${limpio}...`
+                    : `🔎 Verificando: ${limpio}...`;
                 }
                 if (conteoLectura >= 2) {
                   const inp = document.getElementById('serial_onu');
