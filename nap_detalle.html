@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TecnoNet · Detalle NAP</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --card: var(--tg-theme-secondary-bg-color, #151f32);
+      --surface: rgba(15, 23, 42, .65);
+      --border: rgba(148, 163, 184, .22);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #06b6d4);
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px 12px 24px; background: var(--bg); color: var(--text); }
+    .hero { background: linear-gradient(145deg, var(--card), rgba(6,182,212,.10)); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; margin-bottom: 10px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(6,182,212,.16); color: #22d3ee; }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    h1 { font-size: 16.5px; margin: 0 0 3px; word-break: break-word; }
+    .sub { font-size: 12px; color: var(--hint); margin: 2px 0 0; line-height: 1.35; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; }
+    .tab:active { transform: scale(0.95); }
+    .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--hint); margin-bottom: 9px; }
+
+    .ports-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .port-btn { padding: 9px 4px; border-radius: 10px; border: 1px solid rgba(16,185,129,.45); background: rgba(16,185,129,.12); color: #34d399; font-size: 13px; font-weight: 800; cursor: pointer; text-align: center; }
+    .port-btn.occ { border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.14); color: #38bdf8; }
+    .port-btn.olt { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.14); color: #fbbf24; }
+    .port-btn.sel { box-shadow: 0 0 0 2.5px #fff; transform: scale(0.96); }
+
+    .port-info { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; display: none; }
+    .cli-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.12); }
+    .cli-row:last-child { border-bottom: 0; }
+    .p-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 7px; background: rgba(56,189,248,.16); color: #38bdf8; white-space: nowrap; }
+    .btn-copy { padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    #nap-map { width: 100%; height: 270px; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; z-index: 1; }
+    .btn-gmaps { display: block; text-align: center; margin-top: 10px; padding: 11px; border-radius: 10px; background: var(--ok); color: #fff; font-weight: 700; font-size: 13.5px; text-decoration: none; }
+    .panel-tab { display: none; }
+    .panel-tab.active { display: block; }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ok); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-top">
+      <span class="pill">📦 SPLITTER / NAP</span>
+      <span id="n-uso" class="badge">--</span>
+    </div>
+    <h1 id="n-nom">NAP</h1>
+    <p id="n-dir" class="sub">Zona: --</p>
+    <p id="n-libres" class="sub"></p>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab active" onclick="verTab('puertos', this)">🔌 Puertos</button>
+    <button type="button" class="tab" id="btn-tab-cli" onclick="verTab('clientes', this)">👥 Clientes (0)</button>
+    <button type="button" class="tab" onclick="verTab('mapa', this)">📍 Ubicación</button>
+  </div>
+
+  <div id="tab-puertos" class="panel-tab active">
+    <div class="card">
+      <div class="card-title">Mapa de Puertos (🟢 Libre · 🔵 Cliente · 🟡 SmartOLT)</div>
+      <div id="ports-grid" class="ports-grid"></div>
+      <div id="port-detail" class="port-info"></div>
+    </div>
+  </div>
+
+  <div id="tab-clientes" class="panel-tab">
+    <div class="card">
+      <input id="q" type="search" placeholder="🔎 Filtrar cliente o contrato..." oninput="renderClientes()" style="width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13.5px;margin-bottom:8px;outline:none;" />
+      <div id="cli-list"></div>
+    </div>
+  </div>
+
+  <div id="tab-mapa" class="panel-tab">
+    <div class="card">
+      <div id="mapa-wrap"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">📋 Copiado</div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const qs = new URLSearchParams(window.location.search);
+    let d = {};
+    try { d = JSON.parse(qs.get('d') || '{}'); } catch (e) { d = {}; }
+
+    let mapInit = false;
+    let mapObj = null;
+
+    document.getElementById('n-nom').textContent = d.nom || d.cod || 'Splitter';
+    document.getElementById('n-uso').textContent = (d.uso !== null && d.uso !== undefined) ? `Uso ${d.uso}%` : (d.cod || 'NAP');
+    document.getElementById('n-dir').textContent = `📍 ${d.dir || 'Sin dirección'} · Zona: ${d.zn || '—'}`;
+    document.getElementById('n-libres').textContent = `🔌 Libres: ${d.emp ?? '?'} / ${d.tot ?? 16} · 📡 ONUs: ${d.onus ?? 0}`;
+
+    const clis = d.clis || [];
+    const usadosOlt = new Set(d.pu || []);
+    const porPuerto = {};
+    clis.forEach(c => {
+      const p = Number(c[0]);
+      if (!porPuerto[p]) porPuerto[p] = [];
+      porPuerto[p].push(c);
+    });
+    const maxP = Math.max(Number(d.tot) || 16, ...clis.map(c => Number(c[0]) || 0), ...usadosOlt, 16);
+
+    const gridEl = document.getElementById('ports-grid');
+    for (let i = 1; i <= maxP; i++) {
+      const lst = porPuerto[i] || [];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'port-btn' + (lst.length ? ' occ' : (usadosOlt.has(i) ? ' olt' : ''));
+      btn.textContent = `P${i}`;
+      btn.onclick = () => {
+        try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+        document.querySelectorAll('.port-btn').forEach(b => b.classList.remove('sel'));
+        btn.classList.add('sel');
+        const det = document.getElementById('port-detail');
+        det.style.display = 'block';
+        if (lst.length) {
+          det.innerHTML = `<b>🔌 Puerto ${i} — Ocupado (${lst.length})</b><br/>` +
+            lst.map(([, nomC, codC]) => `<div style="margin-top:5px;">👤 ${nomC} <button type="button" class="btn-copy" onclick="copiar('${codC}')">${codC} 📋</button></div>`).join('');
+        } else if (usadosOlt.has(i)) {
+          det.innerHTML = `<b>🟡 Puerto ${i} — Ocupado en SmartOLT</b><br/><span class="sub">Sin ficha de cliente vinculada en SIGMA.</span>`;
+        } else {
+          det.innerHTML = `<b>🟢 Puerto ${i} — Libre</b><br/><span class="sub">Disponible para nueva activación.</span>`;
+        }
+      };
+      gridEl.appendChild(btn);
+    }
+
+    document.getElementById('btn-tab-cli').textContent = `👥 Clientes (${clis.length})`;
+    function renderClientes() {
+      const q = (document.getElementById('q').value || '').trim().toLowerCase();
+      const filt = clis.filter(c => !q || c.join(' ').toLowerCase().includes(q));
+      const el = document.getElementById('cli-list');
+      el.innerHTML = filt.length
+        ? filt.map(([p, nomC, codC]) => `
+          <div class="cli-row">
+            <div style="min-width:0;">
+              <div style="font-size:13.5px;font-weight:700;word-break:break-word;">${nomC}</div>
+              <button type="button" class="btn-copy" style="margin-top:4px;" onclick="copiar('${codC}')">📄 ${codC} 📋</button>
+            </div>
+            <span class="p-badge">Puerto ${p}</span>
+          </div>`).join('')
+        : '<p class="sub">Sin clientes para mostrar.</p>';
+    }
+    renderClientes();
+
+    function verTab(nombre, btn) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel-tab').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${nombre}`).classList.add('active');
+      if (nombre === 'mapa' && !mapInit) {
+        mapInit = true;
+        iniciarMapa();
+      } else if (nombre === 'mapa' && mapObj) {
+        setTimeout(() => mapObj.invalidateSize(), 100);
+      }
+    }
+
+    function iniciarMapa() {
+      const wrap = document.getElementById('mapa-wrap');
+      const lat = parseFloat(d.lat);
+      const lon = parseFloat(d.lon);
+      if (isNaN(lat) || isNaN(lon)) {
+        wrap.innerHTML = '<p class="sub">⚠️ Esta NAP no tiene coordenadas registradas.</p>';
+        return;
+      }
+      wrap.innerHTML = `<div id="nap-map"></div><a class="btn-gmaps" href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">🧭 Abrir en Google Maps</a>`;
+      mapObj = L.map('nap-map').setView([lat, lon], 17);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OSM' }).addTo(mapObj);
+      const iconNap = L.divIcon({
+        className: '',
+        html: '<div style="width:34px;height:34px;border-radius:50%;background:#06b6d4;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,.5);">📦</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+      });
+      L.marker([lat, lon], { icon: iconNap }).addTo(mapObj).bindPopup(`<b>📦 ${d.nom || d.cod}</b>`).openPopup();
+    }
+
+    function copiar(txt) {
+      try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      const t = document.getElementById('toast');
+      t.textContent = `📋 Copiado: ${txt}`;
+      t.style.display = 'block';
+      clearTimeout(window._tToast);
+      window._tToast = setTimeout(() => { t.style.display = 'none'; }, 1400);
+    }
+  </script>
+</body>
+</html>
