@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TecnoNet · Pendientes por Activar</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --card: var(--tg-theme-secondary-bg-color, #151f32);
+      --surface: rgba(15, 23, 42, .65);
+      --border: rgba(148, 163, 184, .22);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #06b6d4);
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px 12px 24px; background: var(--bg); color: var(--text); }
+    .hero { position: sticky; top: 8px; z-index: 30; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 13px; margin-bottom: 10px; box-shadow: 0 8px 20px rgba(2,6,23,.5); }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(6,182,212,.16); color: #22d3ee; }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    input.search { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; outline: none; }
+    input.search:focus { border-color: var(--btn); }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+    .tab { flex: 1; padding: 9px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; }
+    .tab:active { transform: scale(0.96); }
+    .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
+
+    .chips { display: flex; gap: 6px; margin-bottom: 10px; }
+    .chip { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .chip.active { background: rgba(6,182,212,.2); color: #22d3ee; border-color: #22d3ee; }
+
+    .item { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 11px 12px; margin-bottom: 8px; }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 5px; }
+    .item-nom { font-size: 14px; font-weight: 800; line-height: 1.25; word-break: break-word; }
+    .suc-tag { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: rgba(245,158,11,.18); color: #fbbf24; white-space: nowrap; }
+    .suc-tag.mes { background: rgba(168,85,247,.18); color: #c084fc; }
+    .sub { font-size: 12px; color: var(--hint); margin: 3px 0 0; line-height: 1.35; }
+    .copy-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .btn-copy { padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .btn-copy:active { transform: scale(0.94); }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ok); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; display: none; z-index: 99; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-top">
+      <span class="pill">👔 MONITOREO DE ACTIVACIONES</span>
+      <span id="h-suc" class="badge">TODAS</span>
+    </div>
+    <h1>Pendientes por Activar</h1>
+    <input id="q" class="search" type="search" placeholder="🔎 Buscar por nombre, contrato o dirección..." oninput="render()" />
+  </div>
+
+  <div class="tabs">
+    <button type="button" id="t-pend" class="tab active" onclick="setTab('pend', this)">⏳ Pendientes (0)</button>
+    <button type="button" id="t-act" class="tab" onclick="setTab('act', this)">✅ Activados Hoy (0)</button>
+  </div>
+
+  <div class="chips">
+    <button type="button" class="chip active" onclick="setSuc('ALL', this)">Todas</button>
+    <button type="button" class="chip" onclick="setSuc('CORPORATIVO', this)">Corporativo</button>
+    <button type="button" class="chip" onclick="setSuc('MESONES', this)">Mesones</button>
+  </div>
+
+  <div id="lista"></div>
+  <div id="toast" class="toast">📋 Copiado</div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const qs = new URLSearchParams(window.location.search);
+    let d = {};
+    try { d = JSON.parse(qs.get('d') || '{}'); } catch (e) { d = {}; }
+
+    let tabActual = 'pend';
+    let sucActual = 'ALL';
+    const pendientes = d.p || [];
+    const activados = d.a || [];
+
+    document.getElementById('h-suc').textContent = d.s || 'SUPERVISIÓN';
+    document.getElementById('t-pend').textContent = `⏳ Pendientes (${d.tp ?? pendientes.length})`;
+    document.getElementById('t-act').textContent = `✅ Activados Hoy (${d.ta ?? activados.length})`;
+
+    function setTab(t, btn) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      tabActual = t;
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+
+    function setSuc(s, btn) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      sucActual = s;
+      document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+
+    function copiar(txt) {
+      try { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      const t = document.getElementById('toast');
+      t.textContent = `📋 Copiado: ${txt}`;
+      t.style.display = 'block';
+      clearTimeout(window._tToast);
+      window._tToast = setTimeout(() => { t.style.display = 'none'; }, 1400);
+    }
+
+    function render() {
+      const q = (document.getElementById('q').value || '').trim().toLowerCase();
+      const fuente = tabActual === 'pend' ? pendientes : activados;
+      const filtrados = fuente.filter(it => {
+        const suc = (it[4] || '').toUpperCase();
+        if (sucActual !== 'ALL' && !suc.includes(sucActual)) return false;
+        if (!q) return true;
+        return it.join(' ').toLowerCase().includes(q);
+      });
+
+      const el = document.getElementById('lista');
+      if (!filtrados.length) {
+        el.innerHTML = '<div class="item"><p class="sub" style="text-align:center;margin:6px 0;">No hay registros con ese filtro.</p></div>';
+        return;
+      }
+
+      el.innerHTML = filtrados.map((it, idx) => {
+        const [nom, cod, extra1, extra2, suc] = it;
+        const esMes = (suc || '').toUpperCase().includes('MESONES');
+        const sucLbl = esMes ? 'MESONES' : 'CORP';
+        if (tabActual === 'pend') {
+          return `
+            <div class="item">
+              <div class="item-top">
+                <div class="item-nom">${idx + 1}. ${nom}</div>
+                <span class="suc-tag ${esMes ? 'mes' : ''}">${sucLbl}</span>
+              </div>
+              <p class="sub">📍 ${extra1 || 'Sin dirección'}</p>
+              ${extra2 ? `<p class="sub">📶 ${extra2}</p>` : ''}
+              <div class="copy-row">
+                <button type="button" class="btn-copy" onclick="copiar('${cod}')">📄 ${cod} 📋</button>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="item">
+            <div class="item-top">
+              <div class="item-nom">✅ ${idx + 1}. ${nom}</div>
+              <span class="suc-tag ${esMes ? 'mes' : ''}">${sucLbl}</span>
+            </div>
+            <p class="sub">📶 ${extra1 || 'Plan Fibra'}</p>
+            <div class="copy-row">
+              <button type="button" class="btn-copy" onclick="copiar('${cod}')">📄 ${cod} 📋</button>
+              ${extra2 ? `<button type="button" class="btn-copy" onclick="copiar('${extra2}')">📡 ${extra2} 📋</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    render();
+  </script>
+</body>
+</html>
