@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TecnoNet · Dashboard /hoy</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --card: var(--tg-theme-secondary-bg-color, #151f32);
+      --surface: rgba(15, 23, 42, .65);
+      --border: rgba(148, 163, 184, .22);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #06b6d4);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px 12px 24px; background: var(--bg); color: var(--text); }
+    .hero { background: linear-gradient(145deg, var(--card), rgba(6,182,212,.10)); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; margin-bottom: 10px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(6,182,212,.16); color: #22d3ee; }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    h1 { font-size: 16.5px; margin: 0 0 2px; }
+    .sub { font-size: 12px; color: var(--hint); margin: 0; }
+
+    /* Tabs interactivos */
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 2px; }
+    .tab { flex: 1; white-space: nowrap; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; transition: all .12s ease; }
+    .tab:active { transform: scale(0.95); }
+    .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
+
+    /* Grids y Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--hint); text-transform: uppercase; letter-spacing: .03em; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin: 4px 0 2px; line-height: 1.1; }
+    .kpi-sub { font-size: 11.5px; color: var(--hint); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
+    .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--hint); letter-spacing: .03em; margin-bottom: 10px; }
+
+    .row-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(148,163,184,.12); font-size: 13px; }
+    .row-item:last-child { border-bottom: 0; }
+    .bar-wrap { margin-bottom: 9px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+    .bar-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(148,163,184,.16); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--btn), var(--ok)); transition: width .35s ease; }
+
+    .live-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .live-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+    .live-num { font-size: 20px; font-weight: 800; }
+    .panel-tab { display: none; }
+    .panel-tab.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-top">
+      <span class="pill">📊 RESUMEN OPERATIVO</span>
+      <span id="h-fecha" class="badge">--/--/----</span>
+    </div>
+    <h1>Dashboard de Actividades</h1>
+    <p id="h-hora" class="sub">Actualizado: --:--</p>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab active" onclick="verTab('resumen', this)">📈 Resumen</button>
+    <button type="button" class="tab" onclick="verTab('vivo', this)">⚡ En Vivo</button>
+    <button type="button" class="tab" onclick="verTab('equipo', this)">👥 Equipo</button>
+    <button type="button" class="tab" onclick="verTab('horas', this)">🕒 Horas/Pausas</button>
+  </div>
+
+  <div id="tab-resumen" class="panel-tab active">
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-lbl">👥 Clientes Nuevos</div>
+        <div id="k-nuevos" class="kpi-val" style="color:#22d3ee;">0</div>
+        <div id="k-sucs" class="kpi-sub">Mes: 0 · Corp: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">🔄 Migraciones</div>
+        <div id="k-mig" class="kpi-val" style="color:#fbbf24;">0</div>
+        <div id="k-cambios" class="kpi-sub">Cambios tit.: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">📥 Bandeja Hoy</div>
+        <div id="k-tot" class="kpi-val">0</div>
+        <div id="k-act" class="kpi-sub" style="color:#34d399;">Activadas: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">🚫 Canceladas</div>
+        <div id="k-can" class="kpi-val" style="color:#f87171;">0</div>
+        <div id="k-tasa" class="kpi-sub">Efectividad: --%</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⏱️ Tiempos Promedio</div>
+      <div class="row-item"><span>⏳ Espera en bandeja</span><b id="t-esp">--</b></div>
+      <div class="row-item"><span>⚡ Tiempo de activación</span><b id="t-act">--</b></div>
+      <div class="row-item"><span>🛠️ Pausa en campo</span><b id="t-cam">--</b></div>
+    </div>
+  </div>
+
+  <div id="tab-vivo" class="panel-tab">
+    <div class="card">
+      <div class="card-title">📡 Estado Actual de Bandeja (Tiempo Real)</div>
+      <div class="live-grid">
+        <div class="live-box"><div id="lv-pend" class="live-num" style="color:#fbbf24;">0</div><div class="sub">Sin atender</div></div>
+        <div class="live-box"><div id="lv-aten" class="live-num" style="color:#38bdf8;">0</div><div class="sub">En atención</div></div>
+        <div class="live-box"><div id="lv-esp" class="live-num" style="color:#c084fc;">0</div><div class="sub">Esperando técnico</div></div>
+        <div class="live-box"><div id="lv-dif" class="live-num" style="color:#94a3b8;">0</div><div class="sub">Diferidas</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏢 Distribución por Sede (Nuevos)</div>
+      <div id="sedes-bars"></div>
+    </div>
+  </div>
+
+  <div id="tab-equipo" class="panel-tab">
+    <div class="card">
+      <div class="card-title">👷 Top Técnicos del Día</div>
+      <div id="top-tecs"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🧑‍💻 Top Analistas del Día</div>
+      <div id="top-anas"></div>
+    </div>
+  </div>
+
+  <div id="tab-horas" class="panel-tab">
+    <div class="card">
+      <div class="card-title">📊 Actividad por Hora</div>
+      <div id="horas-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚠️ Motivos de Pausa Frecuentes</div>
+      <div id="motivos-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const qs = new URLSearchParams(window.location.search);
+    let d = {};
+    try { d = JSON.parse(qs.get('d') || '{}'); } catch (e) { d = {}; }
+
+    function verTab(nombre, btn) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel-tab').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${nombre}`).classList.add('active');
+    }
+
+    function pintarBarras(elId, items, vacioTxt = 'Sin datos registrados hoy.') {
+      const el = document.getElementById(elId);
+      if (!items || !items.length) {
+        el.innerHTML = `<p class="sub">${vacioTxt}</p>`;
+        return;
+      }
+      const maxVal = Math.max(...items.map(x => Number(x[1]) || 0), 1);
+      el.innerHTML = items.map(([lbl, val]) => {
+        const pct = Math.round(((Number(val) || 0) / maxVal) * 100);
+        return `
+          <div class="bar-wrap">
+            <div class="bar-head"><span>${lbl}</span><span>${val}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    document.getElementById('h-fecha').textContent = d.f || '--/--/----';
+    document.getElementById('h-hora').textContent = `Actualizado: ${d.h || '--:--'}`;
+    document.getElementById('k-nuevos').textContent = d.n ?? 0;
+    document.getElementById('k-sucs').textContent = `Mes: ${d.m ?? 0} · Corp: ${d.c ?? 0}` + (d.o ? ` · Otras: ${d.o}` : '');
+    document.getElementById('k-mig').textContent = d.mg ?? 0;
+    document.getElementById('k-cambios').textContent = `Cambios tit.: ${d.ct ?? 0}`;
+    document.getElementById('k-tot').textContent = d.tot ?? 0;
+    document.getElementById('k-act').textContent = `Activadas: ${d.act ?? 0}`;
+    document.getElementById('k-can').textContent = d.can ?? 0;
+    const tasa = d.tot ? Math.round(((d.act || 0) / d.tot) * 100) : 0;
+    document.getElementById('k-tasa').textContent = `Efectividad: ${tasa}%`;
+
+    document.getElementById('t-esp').textContent = d.esp || '--';
+    document.getElementById('t-act').textContent = d.tact || '--';
+    document.getElementById('t-cam').textContent = d.tcam || '--';
+
+    const col = d.col || [0, 0, 0, 0];
+    document.getElementById('lv-pend').textContent = col[0] ?? 0;
+    document.getElementById('lv-aten').textContent = col[1] ?? 0;
+    document.getElementById('lv-esp').textContent = col[2] ?? 0;
+    document.getElementById('lv-dif').textContent = col[3] ?? 0;
+
+    pintarBarras('sedes-bars', [
+      ['Mesones', d.m || 0],
+      ['Corporativo', d.c || 0],
+      ...(d.o ? [['Otras', d.o]] : []),
+    ]);
+    pintarBarras('top-tecs', d.tecs || []);
+    pintarBarras('top-anas', d.anas || []);
+    pintarBarras('horas-bars', d.hrs || [], 'Sin actividad registrada por hora.');
+
+    const motEl = document.getElementById('motivos-list');
+    const mots = d.mot || [];
+    motEl.innerHTML = mots.length
+      ? mots.map(([m, cnt]) => `<div class="row-item"><span>${m}</span><b>${cnt}</b></div>`).join('')
+      : '<p class="sub">Sin pausas registradas hoy.</p>';
+  </script>
+</body>
+</html>
