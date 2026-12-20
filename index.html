@@ -194,6 +194,16 @@
     </div>
   </div>
 
+  <!-- Vista Expirada / Sin solicitud activa -->
+  <div id="vista-expirada" style="display:none;">
+    <div class="hero" style="text-align:center; padding: 20px 16px;">
+      <div style="font-size:34px; margin-bottom:8px;">⏱️</div>
+      <h1 style="margin-bottom:6px;">Solicitud expirada o cerrada</h1>
+      <p id="exp-motivo" class="sub" style="margin-bottom:14px;">Esta selección ya venció o no se completó a tiempo. Vuelve al chat y usa <b>/lista</b> o <b>/migra</b> para seleccionar un cliente.</p>
+      <button type="button" class="btn-send ready" style="background:var(--btn);" onclick="cerrarPorExpiracion()">🔄 Cerrar y limpiar botón</button>
+    </div>
+  </div>
+
   <!-- Vista Test -->
   <div id="vista-test" style="display:none;">
     <div class="hero">
@@ -221,6 +231,11 @@
     const nap = qs.get('nap') || '';
     const flujo = qs.get('flujo') || 'activacion';
     const vlansParam = (qs.get('vlans') || '').split(',').map(v => v.trim()).filter(Boolean);
+    const vTs = Number(qs.get('v') || 0);
+    const expTs = Number(qs.get('exp') || 0);
+    const ahoraSeg = Math.floor(Date.now() / 1000);
+    const mismoDia = !vTs || (new Date(vTs * 1000).toDateString() === new Date().toDateString());
+    const sesionExpirada = (expTs > 0 && ahoraSeg > expTs) || (vTs > 0 && (ahoraSeg - vTs > 9000)) || !mismoDia;
 
     const estado = { vlan: '', puerto: '', payload: null };
 
@@ -339,7 +354,9 @@
       document.getElementById('btn-enviar-form').classList.toggle('ready', completos === PASOS.length);
     }
 
-    if (cod || nom) {
+    if (sesionExpirada && (cod || nom)) {
+      document.getElementById('vista-expirada').style.display = 'block';
+    } else if (cod || nom) {
       document.getElementById('vista-form').style.display = 'block';
       document.getElementById('cli-nombre').textContent = nom || 'Cliente';
       document.getElementById('cli-meta').textContent =
@@ -376,12 +393,15 @@
         if (val === '__otro__') pc.focus();
         else pc.value = '';
       });
-    } else {
+    } else if (qs.get('test') === '1') {
       document.getElementById('vista-test').style.display = 'block';
       const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
       document.getElementById('saludo').textContent = u
         ? `Hola ${u.first_name || ''} (@${u.username || 'sin_usuario'}) · ID: ${u.id}`
         : 'Abre esta página desde Telegram.';
+    } else {
+      document.getElementById('exp-motivo').innerHTML = 'No hay ninguna solicitud activa. Vuelve al chat y usa <b>/lista</b> o <b>/migra</b> para iniciar.';
+      document.getElementById('vista-expirada').style.display = 'block';
     }
 
     async function abrirEscanerBarras() {
@@ -621,6 +641,15 @@
         tg.showConfirm('¿Cancelar esta solicitud para iniciar otra?', (ok) => { if (ok) ejecutar(); });
       } else {
         ejecutar();
+      }
+    }
+
+    function cerrarPorExpiracion() {
+      vibrar('light');
+      try {
+        tg.sendData(JSON.stringify({ tipo: 'sesion_expirada_ui' }));
+      } catch (e) {
+        try { tg.close(); } catch (e2) {}
       }
     }
 
