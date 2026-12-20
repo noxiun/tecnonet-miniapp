@@ -30,6 +30,9 @@
     .nap-item:active { transform: scale(0.98); }
     .nap-dist { font-size: 12px; font-weight: 800; color: #22d3ee; background: rgba(6,182,212,.14); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
     .nap-gmaps { display: inline-block; margin-top: 5px; font-size: 12px; font-weight: 700; color: #34d399; text-decoration: none; }
+    .pin-tec { width: 34px; height: 34px; border-radius: 50%; background: #2563eb; border: 2.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 2px 10px rgba(37,99,235,.65); }
+    .pin-nap { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #0f172a; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+    .pin-num { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; background: #0f172a; color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.35); }
   </style>
 </head>
 <body>
@@ -65,13 +68,13 @@
 
     const bounds = [];
     if (uLat && uLng) {
-      L.circleMarker([uLat, uLng], {
-        radius: 9,
-        color: '#ffffff',
-        weight: 3,
-        fillColor: '#3b82f6',
-        fillOpacity: 1,
-      }).addTo(map).bindPopup('<b>📍 Tu ubicación</b>');
+      const iconTec = L.divIcon({
+        className: '',
+        html: '<div class="pin-tec">👷</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+      });
+      L.marker([uLat, uLng], { icon: iconTec }).addTo(map).bindPopup('<b>👷 Tu ubicación (Técnico)</b>');
       bounds.push([uLat, uLng]);
     }
 
@@ -133,14 +136,14 @@
       const color = libres === null || libres === undefined ? '#22d3ee' : (libres > 0 ? '#10b981' : '#ef4444');
       const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${uLat},${uLng}&destination=${slat},${slon}`;
       const puertosTxt = (total !== null && total !== undefined) ? `🔌 ${libres ?? '?'}/${total} libres` : '';
-      const marker = L.circleMarker([slat, slon], {
-        radius: 11,
-        color: '#0f172a',
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.92,
-      }).addTo(map).bindPopup(
-        `<b>${idx}. ${nom}</b><br/>📏 ${distM} m · ${zona || '—'}${puertosTxt ? '<br/>' + puertosTxt : ''}<br/><a href="${gmapsUrl}" target="_blank">🧭 Abrir ruta</a>`
+      const iconNap = L.divIcon({
+        className: '',
+        html: `<div class="pin-nap" style="background:${color};">📦<span class="pin-num">${idx}</span></div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+      });
+      const marker = L.marker([slat, slon], { icon: iconNap }).addTo(map).bindPopup(
+        `<b>📦 ${idx}. ${nom}</b><br/>📏 ${distM} m · ${zona || '—'}${puertosTxt ? '<br/>' + puertosTxt : ''}<br/><a href="${gmapsUrl}" target="_blank">🧭 Abrir ruta</a>`
       );
       bounds.push([slat, slon]);
 
