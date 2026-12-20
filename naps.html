@@ -25,7 +25,8 @@
     h1 { font-size: 16px; margin: 0 0 3px; }
     .sub { font-size: 12.5px; color: var(--hint); margin: 0; }
     #naps-map { width: 100%; height: 295px; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; z-index: 1; }
-    .nap-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; transition: transform .08s ease; }
+    .nap-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; transition: transform .08s ease, border-color .15s ease; }
+    .nap-item.active { border-color: #22d3ee; box-shadow: 0 0 0 2px rgba(6,182,212,.25); }
     .nap-item:active { transform: scale(0.98); }
     .nap-dist { font-size: 12px; font-weight: 800; color: #22d3ee; background: rgba(6,182,212,.14); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
     .nap-gmaps { display: inline-block; margin-top: 5px; font-size: 12px; font-weight: 700; color: #34d399; text-decoration: none; }
@@ -38,7 +39,7 @@
       <span id="naps-count" class="badge">0 cajas</span>
     </div>
     <h1>Mapa de Splitters Cercanos</h1>
-    <p class="sub">Toca una caja para centrar en el mapa o abrir ruta en Google Maps.</p>
+    <p id="ruta-info" class="sub">Toca una caja en el mapa o lista para trazar la ruta.</p>
   </div>
 
   <div id="naps-map"></div>
@@ -75,6 +76,57 @@
     }
 
     const listaEl = document.getElementById('naps-lista');
+    let rutaLayer = null;
+
+    async function trazarRuta(nom, slat, slon, marker, cardEl) {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      document.querySelectorAll('.nap-item').forEach(c => c.classList.remove('active'));
+      if (cardEl) cardEl.classList.add('active');
+      marker.openPopup();
+
+      if (!uLat || !uLng) {
+        map.setView([slat, slon], 18, { animate: true });
+        return;
+      }
+
+      const infoEl = document.getElementById('ruta-info');
+      infoEl.textContent = `🧭 Calculando ruta hacia ${nom}...`;
+
+      if (rutaLayer) {
+        map.removeLayer(rutaLayer);
+        rutaLayer = null;
+      }
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${uLng},${uLat};${slon},${slat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (data && data.routes && data.routes.length) {
+          const r = data.routes[0];
+          const coords = r.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+          rutaLayer = L.polyline(coords, {
+            color: '#22d3ee',
+            weight: 5,
+            opacity: 0.92,
+          }).addTo(map);
+          map.fitBounds(rutaLayer.getBounds(), { padding: [36, 36] });
+          const distR = Math.round(r.distance);
+          const minR = Math.max(1, Math.round(r.duration / 60));
+          infoEl.innerHTML = `🧭 Ruta a <b>${nom}</b>: <b>${distR} m</b> (~${minR} min en vehículo)`;
+          return;
+        }
+      } catch (e) {}
+
+      // Respaldo en línea recta si no responde el servicio de rutas
+      rutaLayer = L.polyline([[uLat, uLng], [slat, slon]], {
+        color: '#22d3ee',
+        weight: 4,
+        dashArray: '7, 7',
+      }).addTo(map);
+      map.fitBounds(rutaLayer.getBounds(), { padding: [36, 36] });
+      infoEl.innerHTML = `📏 Línea directa hacia <b>${nom}</b>`;
+    }
+
     naps.forEach((n, i) => {
       const [nom, slat, slon, distM, libres, total, zona] = n;
       const idx = i + 1;
@@ -102,11 +154,8 @@
         </div>
         <span class="nap-dist">${distM} m</span>
       `;
-      card.onclick = () => {
-        try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
-        map.setView([slat, slon], 18, { animate: true });
-        marker.openPopup();
-      };
+      marker.on('click', () => trazarRuta(nom, slat, slon, marker, card));
+      card.onclick = () => trazarRuta(nom, slat, slon, marker, card);
       listaEl.appendChild(card);
     });
 
