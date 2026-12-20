@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TecnoNet · NAPs Cercanas</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b1220);
+      --card: var(--tg-theme-secondary-bg-color, #151f32);
+      --border: rgba(148, 163, 184, .22);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --btn: var(--tg-theme-button-color, #06b6d4);
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 10px 12px 24px; background: var(--bg); color: var(--text); }
+    .hero { background: linear-gradient(145deg, var(--card), rgba(6,182,212,.08)); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(6,182,212,.16); color: #22d3ee; }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: rgba(15,23,42,.65); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    h1 { font-size: 16px; margin: 0 0 3px; }
+    .sub { font-size: 12.5px; color: var(--hint); margin: 0; }
+    #naps-map { width: 100%; height: 295px; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; z-index: 1; }
+    .nap-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; transition: transform .08s ease; }
+    .nap-item:active { transform: scale(0.98); }
+    .nap-dist { font-size: 12px; font-weight: 800; color: #22d3ee; background: rgba(6,182,212,.14); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+    .nap-gmaps { display: inline-block; margin-top: 5px; font-size: 12px; font-weight: 700; color: #34d399; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-top">
+      <span class="pill">📍 NAPs CERCANAS</span>
+      <span id="naps-count" class="badge">0 cajas</span>
+    </div>
+    <h1>Mapa de Splitters Cercanos</h1>
+    <p class="sub">Toca una caja para centrar en el mapa o abrir ruta en Google Maps.</p>
+  </div>
+
+  <div id="naps-map"></div>
+  <div id="naps-lista"></div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const qs = new URLSearchParams(window.location.search);
+    const uLat = parseFloat(qs.get('lat') || '0');
+    const uLng = parseFloat(qs.get('lng') || '0');
+    let naps = [];
+    try { naps = JSON.parse(qs.get('naps') || '[]'); } catch (e) { naps = []; }
+    document.getElementById('naps-count').textContent = `${naps.length} cajas`;
+
+    const map = L.map('naps-map').setView([uLat || 10.13, uLng || -64.68], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OSM',
+    }).addTo(map);
+
+    const bounds = [];
+    if (uLat && uLng) {
+      L.circleMarker([uLat, uLng], {
+        radius: 9,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#3b82f6',
+        fillOpacity: 1,
+      }).addTo(map).bindPopup('<b>📍 Tu ubicación</b>');
+      bounds.push([uLat, uLng]);
+    }
+
+    const listaEl = document.getElementById('naps-lista');
+    naps.forEach((n, i) => {
+      const [nom, slat, slon, distM, libres, total, zona] = n;
+      const idx = i + 1;
+      const color = libres === null || libres === undefined ? '#22d3ee' : (libres > 0 ? '#10b981' : '#ef4444');
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${uLat},${uLng}&destination=${slat},${slon}`;
+      const puertosTxt = (total !== null && total !== undefined) ? `🔌 ${libres ?? '?'}/${total} libres` : '';
+      const marker = L.circleMarker([slat, slon], {
+        radius: 11,
+        color: '#0f172a',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.92,
+      }).addTo(map).bindPopup(
+        `<b>${idx}. ${nom}</b><br/>📏 ${distM} m · ${zona || '—'}${puertosTxt ? '<br/>' + puertosTxt : ''}<br/><a href="${gmapsUrl}" target="_blank">🧭 Abrir ruta</a>`
+      );
+      bounds.push([slat, slon]);
+
+      const card = document.createElement('div');
+      card.className = 'nap-item';
+      card.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-size:14px;font-weight:700;word-break:break-word;">📦 ${idx}. ${nom}</div>
+          <div class="sub" style="margin-top:2px;">${zona || '—'}${puertosTxt ? ' · ' + puertosTxt : ''}</div>
+          <a class="nap-gmaps" href="${gmapsUrl}" target="_blank" onclick="event.stopPropagation();">🧭 Cómo llegar (Google Maps)</a>
+        </div>
+        <span class="nap-dist">${distM} m</span>
+      `;
+      card.onclick = () => {
+        try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+        map.setView([slat, slon], 18, { animate: true });
+        marker.openPopup();
+      };
+      listaEl.appendChild(card);
+    });
+
+    if (bounds.length > 1) {
+      map.fitBounds(bounds, { padding: [26, 26] });
+    }
+  </script>
+</body>
+</html>
