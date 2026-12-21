@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TecnoNet · Mi Jornada</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #0b1220);
@@ -57,8 +60,8 @@
     .prog-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(148,163,184,.18); margin-top: 9px; overflow: hidden; }
     .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--btn), var(--ok)); transition: width .35s ease; }
 
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; transition: transform .1s ease; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+    .tab { padding: 9px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--hint); font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center; transition: transform .1s ease; white-space: nowrap; }
     .tab:active { transform: scale(0.95); }
     .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
 
@@ -80,6 +83,12 @@
     .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--warn), var(--err)); }
     .panel-tab { display: none; }
     .panel-tab.active { display: block; }
+    #ruta-map { width: 100%; height: 295px; border-radius: 13px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; z-index: 1; }
+    .pin-ruta { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+    .tramo-pill { background: rgba(15,23,42,.86); color: #f8fafc; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+    .parada-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.12); cursor: pointer; }
+    .parada-row:last-child { border-bottom: 0; }
+    .parada-num { width: 24px; height: 24px; border-radius: 50%; background: var(--btn); color: #fff; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -95,7 +104,8 @@
 
   <div class="tabs">
     <button type="button" class="tab active" onclick="verTab('dia', this)">📊 Mi Día</button>
-    <button type="button" class="tab" id="btn-tab-cli" onclick="verTab('clientes', this)">📋 Clientes (0)</button>
+    <button type="button" class="tab" onclick="verTab('ruta', this)">🗺️ Ruta</button>
+    <button type="button" class="tab" id="btn-tab-cli" onclick="verTab('clientes', this)">📋 Clientes</button>
     <button type="button" class="tab" onclick="verTab('pausas', this)">⚠️ Pausas</button>
   </div>
 
@@ -123,10 +133,23 @@
       </div>
     </div>
     <div class="card">
-      <div class="card-title">📌 Resumen Mensual</div>
+      <div class="card-title">📌 Resumen Mensual y Recorrido</div>
       <div class="row-item"><span>Total activaciones + migraciones del mes</span><b id="r-mes-tot">0</b></div>
+      <div class="row-item"><span>Distancia estimada recorrida hoy</span><b id="r-km" style="color:var(--cyan);">0.0 km</b></div>
       <div class="row-item"><span>Motivo de pausa más frecuente</span><b id="r-mot">--</b></div>
     </div>
+  </div>
+
+  <div id="tab-ruta" class="panel-tab">
+    <div class="card" style="padding:10px 12px; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="font-size:13px; font-weight:800;">🧭 Recorrido del Día</span>
+        <span id="ruta-km-badge" class="badge" style="color:var(--cyan);">0.0 km</span>
+      </div>
+      <p id="ruta-sub" class="sub" style="margin-top:3px;">Secuencia de puntos visitados (1 → 2 → 3...)</p>
+    </div>
+    <div id="ruta-map"></div>
+    <div id="ruta-paradas" class="card"></div>
   </div>
 
   <div id="tab-clientes" class="panel-tab">
@@ -145,7 +168,8 @@
     tg.ready();
     tg.expand();
     function aplicarTema() {
-      document.documentElement.setAttribute('data-theme', tg.colorScheme === 'light' ? 'light' : 'dark');
+      const esClaro = tg.colorScheme ? tg.colorScheme === 'light' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.setAttribute('data-theme', esClaro ? 'light' : 'dark');
     }
     aplicarTema();
     try { tg.onEvent && tg.onEvent('themeChanged', aplicarTema); } catch (e) {}
@@ -154,12 +178,21 @@
     let d = {};
     try { d = JSON.parse(qs.get('d') || '{}'); } catch (e) { d = {}; }
 
+    let rutaInit = false;
+    let rutaMap = null;
+
     function verTab(nombre, btn) {
       try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.panel-tab').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById(`tab-${nombre}`).classList.add('active');
+      if (nombre === 'ruta' && !rutaInit) {
+        rutaInit = true;
+        iniciarMapaRuta();
+      } else if (nombre === 'ruta' && rutaMap) {
+        setTimeout(() => rutaMap.invalidateSize(), 100);
+      }
     }
 
     document.getElementById('j-fecha').textContent = d.f || '--/--/----';
@@ -182,6 +215,118 @@
     document.getElementById('k-ult').textContent = `Última: ${d.hu || '--:--'}`;
     document.getElementById('r-mes-tot').textContent = (d.am || 0) + (d.mm || 0);
     document.getElementById('r-mot').textContent = d.mt || 'Ninguno';
+
+    function _haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, rad = Math.PI / 180;
+      const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function _lerpColor(t) {
+      const c1 = [16, 185, 129], c2 = [6, 182, 212], c3 = [59, 130, 246];
+      const [a, b, u] = t < 0.5 ? [c1, c2, t * 2] : [c2, c3, (t - 0.5) * 2];
+      const r = Math.round(a[0] + (b[0] - a[0]) * u);
+      const g = Math.round(a[1] + (b[1] - a[1]) * u);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * u);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    const rutaPts = (d.ruta || []).filter(p => p.length >= 4 && !isNaN(Number(p[2])) && !isNaN(Number(p[3])));
+    let kmTotal = Number(d.km || 0);
+    if (!kmTotal && rutaPts.length >= 2) {
+      for (let i = 0; i < rutaPts.length - 1; i++) {
+        kmTotal += _haversineKm(Number(rutaPts[i][2]), Number(rutaPts[i][3]), Number(rutaPts[i + 1][2]), Number(rutaPts[i + 1][3]));
+      }
+    }
+    const kmTexto = `${kmTotal.toFixed(1)} km`;
+    document.getElementById('r-km').textContent = kmTexto;
+    document.getElementById('ruta-km-badge').textContent = `${kmTexto} · ${rutaPts.length} pts`;
+
+    function iniciarMapaRuta() {
+      const paradasEl = document.getElementById('ruta-paradas');
+      if (!rutaPts.length) {
+        document.getElementById('ruta-map').style.display = 'none';
+        paradasEl.innerHTML = '<p class="sub">No hay coordenadas GPS registradas para trazar la ruta de hoy.</p>';
+        return;
+      }
+
+      rutaMap = L.map('ruta-map').setView([Number(rutaPts[0][2]), Number(rutaPts[0][3])], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OSM' }).addTo(rutaMap);
+
+      const coords = [];
+      const markers = [];
+      rutaPts.forEach((p, i) => {
+        const [nomP, codP, latP, lonP, tipoP] = p;
+        const lat = Number(latP), lon = Number(lonP);
+        coords.push([lat, lon]);
+        const esPrimero = i === 0;
+        const esUltimo = i === rutaPts.length - 1 && rutaPts.length > 1;
+        const bgPin = esPrimero ? '#10b981' : (esUltimo ? '#ef4444' : '#0284c7');
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="pin-ruta" style="background:${bgPin};">${i + 1}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        });
+        const m = L.marker([lat, lon], { icon, zIndexOffset: 500 + i }).addTo(rutaMap)
+          .bindPopup(`<b>${i + 1}. ${nomP}</b><br/>📄 ${codP || 'S/C'}${tipoP ? ' · ' + tipoP : ''}`);
+        markers.push(m);
+      });
+
+      if (coords.length >= 2) {
+        const n = coords.length - 1;
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0 : i / (n - 1);
+          L.polyline([coords[i], coords[i + 1]], { color: _lerpColor(t), weight: 4, opacity: 0.95 }).addTo(rutaMap);
+          const kmTramo = _haversineKm(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]);
+          if (kmTramo >= 0.4 || n === 1) {
+            const midLat = (coords[i][0] + coords[i + 1][0]) / 2;
+            const midLon = (coords[i][1] + coords[i + 1][1]) / 2;
+            const kmStr = kmTramo < 1 ? `${Math.round(kmTramo * 1000)} m` : `${kmTramo.toFixed(1)} km`;
+            L.marker([midLat, midLon], {
+              icon: L.divIcon({ className: '', iconSize: null, html: `<span class="tramo-pill">📍 ${kmStr}</span>` }),
+              interactive: false,
+              zIndexOffset: 300,
+            }).addTo(rutaMap);
+          }
+        }
+        if (typeof L.polylineDecorator !== 'undefined') {
+          const linea = L.polyline(coords, { opacity: 0, weight: 0 }).addTo(rutaMap);
+          L.polylineDecorator(linea, {
+            patterns: [{
+              offset: '12%',
+              repeat: '20%',
+              symbol: L.Symbol.arrowHead({
+                pixelSize: 10,
+                polygon: false,
+                pathOptions: { color: '#0f172a', weight: 2.2, fillOpacity: 0.85 },
+              }),
+            }],
+          }).addTo(rutaMap);
+        }
+      }
+
+      if (coords.length > 1) {
+        rutaMap.fitBounds(coords, { padding: [28, 28] });
+      }
+
+      paradasEl.innerHTML = `<div class="card-title">📍 Secuencia de Visitas (1 → ${rutaPts.length})</div>` +
+        rutaPts.map(([nomP, codP, latP, lonP, tipoP], i) => `
+          <div class="parada-row" onclick="enfocarParada(${i}, ${Number(latP)}, ${Number(lonP)})">
+            <span class="parada-num" style="background:${i === 0 ? '#10b981' : (i === rutaPts.length - 1 && rutaPts.length > 1 ? '#ef4444' : '#0284c7')};">${i + 1}</span>
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:13px; font-weight:700; word-break:break-word;">${nomP}</div>
+              <div class="sub">📄 ${codP || 'S/C'}${tipoP ? ' · ' + tipoP : ''}</div>
+            </div>
+          </div>`).join('');
+
+      window.enfocarParada = (idx, lat, lon) => {
+        try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+        rutaMap.setView([lat, lon], 17, { animate: true });
+        if (markers[idx]) markers[idx].openPopup();
+      };
+    }
 
     const clis = d.clis || [];
     document.getElementById('btn-tab-cli').textContent = `📋 Clientes (${clis.length})`;
