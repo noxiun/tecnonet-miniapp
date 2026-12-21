@@ -17,13 +17,41 @@
       --ok: #10b981;
       --warn: #f59e0b;
       --err: #ef4444;
+      --cyan: #22d3ee;
+      --ok-txt: #34d399;
+      --warn-txt: #fbbf24;
+      --shadow: rgba(2,6,23,.45);
     }
+    :root[data-theme="light"] {
+      --bg: #e6eef8;
+      --card: #ffffff;
+      --surface: #f8fafc;
+      --border: #cbd5e1;
+      --hint: #475569;
+      --cyan: #0284c7;
+      --ok-txt: #059669;
+      --warn-txt: #d97706;
+      --shadow: rgba(15,23,42,.08);
+    }
+    :root[data-theme="light"] .hero {
+      background: linear-gradient(135deg, #064e3b 0%, #0284c7 100%);
+      border-color: rgba(255,255,255,.18);
+      color: #ffffff;
+    }
+    :root[data-theme="light"] .hero .sub { color: #d1fae5; }
+    :root[data-theme="light"] .hero .pill { background: rgba(255,255,255,.18); color: #ffffff; }
+    :root[data-theme="light"] .hero .badge { background: rgba(15,23,42,.35); color: #ecfdf5; border-color: rgba(255,255,255,.22); }
+    :root[data-theme="light"] .hero .prog-track { background: rgba(255,255,255,.24); }
+    :root[data-theme="light"] .kpi-1 { border-top: 3px solid #10b981; }
+    :root[data-theme="light"] .kpi-2 { border-top: 3px solid #f59e0b; }
+    :root[data-theme="light"] .kpi-3 { border-top: 3px solid #0284c7; }
+    :root[data-theme="light"] .kpi-4 { border-top: 3px solid #6366f1; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 12px 12px 24px; background: var(--bg); color: var(--text); }
     .hero { background: linear-gradient(145deg, var(--card), rgba(16,185,129,.10)); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; margin-bottom: 10px; }
     .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
-    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(16,185,129,.16); color: #34d399; }
-    .badge { font-size: 11.5px; font-weight: 700; color: var(--hint); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(16,185,129,.16); color: var(--ok-txt); }
+    .badge { font-size: 11.5px; font-weight: 700; color: var(--text); background: var(--surface); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
     h1 { font-size: 16.5px; margin: 0 0 3px; }
     .sub { font-size: 12px; color: var(--hint); margin: 0; }
     .prog-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(148,163,184,.18); margin-top: 9px; overflow: hidden; }
@@ -35,17 +63,17 @@
     .tab.active { background: var(--btn); color: #fff; border-color: var(--btn); }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; box-shadow: 0 2px 8px var(--shadow); }
     .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--hint); text-transform: uppercase; }
     .kpi-val { font-size: 24px; font-weight: 800; margin: 4px 0 2px; line-height: 1.1; }
     .kpi-sub { font-size: 11.5px; color: var(--hint); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; box-shadow: 0 2px 8px var(--shadow); }
     .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--hint); margin-bottom: 9px; }
     .row-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.12); font-size: 13px; }
     .row-item:last-child { border-bottom: 0; }
-    .cli-card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 10px 11px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .cli-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(6,182,212,.15); color: #22d3ee; white-space: nowrap; }
-    .cli-tag.mig { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .cli-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 6px var(--shadow); }
+    .cli-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(6,182,212,.15); color: var(--cyan); white-space: nowrap; }
+    .cli-tag.mig { background: rgba(245,158,11,.18); color: var(--warn-txt); }
     .bar-wrap { margin-bottom: 9px; }
     .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
     .bar-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(148,163,184,.16); overflow: hidden; }
@@ -73,22 +101,22 @@
 
   <div id="tab-dia" class="panel-tab active">
     <div class="kpi-grid">
-      <div class="kpi">
+      <div class="kpi kpi-1">
         <div class="kpi-lbl">✅ Activados Hoy</div>
-        <div id="k-act" class="kpi-val" style="color:#34d399;">0</div>
+        <div id="k-act" class="kpi-val" style="color:var(--ok-txt);">0</div>
         <div id="k-mes-act" class="kpi-sub">Mes: 0</div>
       </div>
-      <div class="kpi">
+      <div class="kpi kpi-2">
         <div class="kpi-lbl">🔄 Migrados Hoy</div>
-        <div id="k-mig" class="kpi-val" style="color:#fbbf24;">0</div>
+        <div id="k-mig" class="kpi-val" style="color:var(--warn-txt);">0</div>
         <div id="k-mes-mig" class="kpi-sub">Mes: 0</div>
       </div>
-      <div class="kpi">
+      <div class="kpi kpi-3">
         <div class="kpi-lbl">⏱️ Prom. Pausa</div>
         <div id="k-prom" class="kpi-val" style="font-size:20px;">0 seg</div>
         <div id="k-totp" class="kpi-sub">Total: 0 seg</div>
       </div>
-      <div class="kpi">
+      <div class="kpi kpi-4">
         <div class="kpi-lbl">🕒 Horario</div>
         <div id="k-ini" class="kpi-val" style="font-size:17px;">--:--</div>
         <div id="k-ult" class="kpi-sub">Última: --:--</div>
@@ -116,6 +144,11 @@
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
+    function aplicarTema() {
+      document.documentElement.setAttribute('data-theme', tg.colorScheme === 'light' ? 'light' : 'dark');
+    }
+    aplicarTema();
+    try { tg.onEvent && tg.onEvent('themeChanged', aplicarTema); } catch (e) {}
 
     const qs = new URLSearchParams(window.location.search);
     let d = {};
