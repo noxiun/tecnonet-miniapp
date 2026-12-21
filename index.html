@@ -209,7 +209,6 @@
         <span class="step-check">✔ Listo</span>
       </div>
       <div id="puerto-chips" class="puerto-grid"></div>
-      <input id="puerto_custom" type="number" min="1" max="64" placeholder="Escribe el número de puerto (ej. 24)" style="display:none;margin-top:8px;" oninput="onCampoCambio()" />
     </div>
 
     <div id="err-msg" class="err"></div>
@@ -333,9 +332,9 @@
         id: 'step-puerto',
         label: '🔌 Puerto NAP',
         err: '⚠️ Selecciona el Puerto NAP.',
-        val: () => estado.puerto === '__otro__' ? document.getElementById('puerto_custom').value.trim() : estado.puerto,
+        val: () => estado.puerto,
         ok: (v) => v.length > 0,
-        focusEl: () => document.getElementById(estado.puerto === '__otro__' ? 'puerto_custom' : 'step-puerto'),
+        focusEl: () => document.getElementById('step-puerto'),
       },
     ];
 
@@ -489,16 +488,12 @@
         if (val === '__otra__') vc.focus();
       });
 
-      const opcionesPuerto = [
-        ...Array.from({ length: 16 }, (_, idx) => ({ label: String(idx + 1), value: String(idx + 1) })),
-        { label: '➕ Otro puerto (17+)', value: '__otro__', span: 4 },
-      ];
+      const opcionesPuerto = Array.from({ length: 16 }, (_, idx) => ({
+        label: String(idx + 1),
+        value: String(idx + 1),
+      }));
       renderGrupoChips(document.getElementById('puerto-chips'), opcionesPuerto, (val) => {
         estado.puerto = val;
-        const pc = document.getElementById('puerto_custom');
-        pc.style.display = val === '__otro__' ? 'block' : 'none';
-        if (val === '__otro__') pc.focus();
-        else pc.value = '';
       });
     } else if (qs.get('test') === '1') {
       document.getElementById('vista-test').style.display = 'block';
