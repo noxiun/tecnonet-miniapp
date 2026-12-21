@@ -26,17 +26,32 @@
       --send-idle-bg: #334155;
       --send-idle-txt: #cbd5e1;
       --shadow: rgba(2,6,23,.52);
+      --modal-bg: rgba(2,6,23,.92);
+      --scan-bg: rgba(6,182,212,.16);
+      --scan-bd: rgba(6,182,212,.45);
+      --cancel-bg: rgba(239,68,68,.10);
+      --cancel-bd: rgba(239,68,68,.38);
+      --chip-shadow: none;
     }
     :root[data-theme="light"] {
-      --surface: #f1f5f9;
-      --border: rgba(15, 23, 42, .15);
-      --cyan: #0369a1;
-      --ok-txt: #047857;
-      --warn-txt: #b45309;
-      --err-txt: #b91c1c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --hint: #64748b;
+      --cyan: #0284c7;
+      --ok-txt: #059669;
+      --warn-txt: #d97706;
+      --err-txt: #dc2626;
       --send-idle-bg: #e2e8f0;
-      --send-idle-txt: #475569;
-      --shadow: rgba(15,23,42,.10);
+      --send-idle-txt: #64748b;
+      --shadow: rgba(15,23,42,.08);
+      --modal-bg: rgba(15,23,42,.55);
+      --scan-bg: rgba(2,132,199,.10);
+      --scan-bd: rgba(2,132,199,.38);
+      --cancel-bg: #fef2f2;
+      --cancel-bd: #fecaca;
+      --chip-shadow: 0 1px 2px rgba(15,23,42,.05);
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     html { scroll-padding-top: 130px; }
@@ -68,8 +83,9 @@
     .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--btn), var(--ok)); transition: width .25s ease; }
 
     /* Secciones modulares */
-    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; transition: border-color .2s ease; }
-    .step-card.is-valid { border-color: rgba(16,185,129,.42); }
+    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; transition: border-color .2s ease, background-color .2s ease; box-shadow: 0 2px 8px var(--shadow); }
+    .step-card.is-valid { border-color: rgba(16,185,129,.55); }
+    :root[data-theme="light"] .step-card.is-valid { background: #f0fdf4; }
     .step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
     .step-title { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--text); }
     .step-num { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 800; background: rgba(148,163,184,.16); color: var(--hint); transition: all .2s ease; }
@@ -92,9 +108,9 @@
     }
     .btn-scan:active, .chip:active, .btn-send:active, .btn-cancel:active, .btn-tool:active, .modal-btns button:active { transform: scale(0.94); }
 
-    .btn-scan { padding: 0 14px; border-radius: 10px; border: 1px solid rgba(6,182,212,.45); background: rgba(6,182,212,.16); color: var(--cyan); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+    .btn-scan { padding: 0 14px; border-radius: 10px; border: 1px solid var(--scan-bd); background: var(--scan-bg); color: var(--cyan); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
-    .chip { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
+    .chip { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--chip-shadow); }
     .chip.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); box-shadow: 0 0 0 2px rgba(6,182,212,.35); }
     .puerto-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     .puerto-grid .chip { text-align: center; padding: 10px 4px; }
@@ -102,11 +118,11 @@
     .actions { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
     .btn-send { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--send-idle-bg); color: var(--send-idle-txt); font-size: 15px; font-weight: 800; }
     .btn-send.ready { background: var(--ok); color: #fff; box-shadow: 0 6px 18px rgba(16,185,129,.28); }
-    .btn-cancel { width: 100%; padding: 11px; border: 1px solid rgba(239,68,68,.38); border-radius: 12px; background: rgba(239,68,68,.10); color: var(--err-txt); font-size: 13.5px; font-weight: 700; }
+    .btn-cancel { width: 100%; padding: 11px; border: 1px solid var(--cancel-bd); border-radius: 12px; background: var(--cancel-bg); color: var(--err-txt); font-size: 13.5px; font-weight: 700; }
     .err { color: var(--err-txt); font-size: 12.5px; margin: 8px 0 0; display: none; font-weight: 600; text-align: center; }
 
     /* Modales */
-    .modal-ov { display: none; position: fixed; inset: 0; z-index: 999; background: rgba(2,6,23,.92); padding: 14px; justify-content: center; align-items: center; }
+    .modal-ov { display: none; position: fixed; inset: 0; z-index: 999; background: var(--modal-bg); padding: 14px; justify-content: center; align-items: center; }
     .modal-box { width: 100%; max-width: 390px; background: var(--card); border-radius: 16px; padding: 14px; border: 1px solid var(--border); }
     .cam-wrap { position: relative; width: 100%; height: 240px; border-radius: 12px; overflow: hidden; background: #000; margin-top: 8px; }
     .cam-wrap video { width: 100%; height: 100%; object-fit: cover; }
@@ -245,7 +261,8 @@
     tg.ready();
     tg.expand();
     function aplicarTema() {
-      document.documentElement.setAttribute('data-theme', tg.colorScheme === 'light' ? 'light' : 'dark');
+      const esClaro = tg.colorScheme ? tg.colorScheme === 'light' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.setAttribute('data-theme', esClaro ? 'light' : 'dark');
     }
     aplicarTema();
     try { tg.onEvent && tg.onEvent('themeChanged', aplicarTema); } catch (e) {}
